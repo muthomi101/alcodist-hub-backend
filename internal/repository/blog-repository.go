@@ -9,13 +9,13 @@ import (
 	"go.mongodb.org/mongo-driver/mongo"
 	"go.mongodb.org/mongo-driver/mongo/options"
 
-	"razorblog-backend/internal/models/blog"
 	"razorblog-backend/internal/models/author"
+	"razorblog-backend/internal/models/blog"
 )
 
 type BlogRepository struct {
-	collection    *mongo.Collection
-	authorCol     *mongo.Collection
+	collection *mongo.Collection
+	authorCol  *mongo.Collection
 }
 
 func NewBlogRepository(db *mongo.Database) *BlogRepository {
@@ -62,10 +62,14 @@ func (r *BlogRepository) GetBlogWithAuthor(ctx context.Context, id primitive.Obj
 }
 
 func (r *BlogRepository) Update(ctx context.Context, id primitive.ObjectID, update bson.M) (*blog.Blog, error) {
-	update["updated_at"] = time.Now()
+	sanitized, err := Sanitize(update)
+	if err != nil {
+		return nil, err
+	}
+	sanitized["updated_at"] = time.Now()
 	opts := options.FindOneAndUpdate().SetReturnDocument(options.After)
 	var updatedBlog blog.Blog
-	err := r.collection.FindOneAndUpdate(ctx, bson.M{"_id": id}, bson.M{"$set": update}, opts).Decode(&updatedBlog)
+	err = r.collection.FindOneAndUpdate(ctx, bson.M{"_id": id}, bson.M{"$set": sanitized}, opts).Decode(&updatedBlog)
 	if err != nil {
 		return nil, err
 	}
@@ -148,7 +152,7 @@ func (r *BlogRepository) UnlikeBlog(ctx context.Context, blogID, userID primitiv
 	return err
 }
 
-//Getting a blog by author Id
+// Getting a blog by author Id
 func (r *BlogRepository) ListByAuthor(ctx context.Context, authorID primitive.ObjectID) ([]*blog.Blog, error) {
 	cursor, err := r.collection.Find(
 		ctx,
@@ -171,4 +175,3 @@ func (r *BlogRepository) ListByAuthor(ctx context.Context, authorID primitive.Ob
 
 	return blogs, nil
 }
-
