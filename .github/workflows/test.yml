@@ -201,6 +201,17 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v7
 
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build backend image for scan
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          tags: razorblog-backend:test
+          cache-from: type=gha
+
       - name: Run Trivy vulnerability scan
         uses: aquasecurity/trivy-action@master
         with:
