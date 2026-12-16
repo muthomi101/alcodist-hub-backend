@@ -1,3 +1,4 @@
+basePath: /
 definitions:
   blog.Blog:
     properties:
@@ -207,8 +208,12 @@ definitions:
         description: e.g., Twitter, Facebook
         type: string
     type: object
+host: localhost:8080
 info:
   contact: {}
+  description: Production-grade blog backend API.
+  title: RazorBlog API
+  version: "1.0"
 paths:
   /authors/{id}:
     delete:
@@ -934,4 +939,9 @@ paths:
       summary: List shares for a blog
       tags:
       - Shares
+securityDefinitions:
+  BearerAuth:
+    in: header
+    name: Authorization
+    type: apiKey
 swagger: "2.0"
