@@ -47,7 +47,7 @@ type CreateBlogRequest struct {
 // @Failure 401 {object} map[string]string "unauthorized"
 // @Failure 403 {object} map[string]string "forbidden"
 // @Failure 500 {object} map[string]string "internal server error"
-// @Security ApiKeyAuth
+// @Security BearerAuth
 // @Router /blogs [post]
 func (h *BlogHandler) CreateBlog(c *gin.Context) {
 	var b blog.Blog
@@ -163,7 +163,7 @@ type UpdateBlogRequest struct {
 // @Success 200 {object} blog.Blog
 // @Failure 400 {object} map[string]string "bad request or invalid blog ID"
 // @Failure 404 {object} map[string]string "blog not found"
-// @Security ApiKeyAuth
+// @Security BearerAuth
 // @Router /blogs/{id} [put]
 func (h *BlogHandler) UpdateBlog(c *gin.Context) {
 	id := c.Param("id")
@@ -238,7 +238,7 @@ func (h *BlogHandler) UpdateBlog(c *gin.Context) {
 // @Success 200 {object} map[string]string
 // @Failure 400 {object} map[string]string "invalid blog ID"
 // @Failure 404 {object} map[string]string "blog not found"
-// @Security ApiKeyAuth
+// @Security BearerAuth
 // @Router /blogs/{id} [delete]
 func (h *BlogHandler) DeleteBlog(c *gin.Context) {
 	id := c.Param("id")

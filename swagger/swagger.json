@@ -1,10 +1,7 @@
 {
     "swagger": "2.0",
     "info": {
-        "description": "Backend API for RazorBlog including Authors, Blogs, Comments, Shares",
-        "title": "RazorBlog API",
-        "contact": {},
-        "version": "1.0.0"
+        "contact": {}
     },
     "paths": {
         "/authors/login": {
@@ -183,7 +180,7 @@
             "get": {
                 "security": [
                     {
-                        "ApiKeyAuth": []
+                        "BearerAuth": []
                     }
                 ],
                 "description": "Private profile: returns all info",
@@ -234,7 +231,7 @@
             "put": {
                 "security": [
                     {
-                        "ApiKeyAuth": []
+                        "BearerAuth": []
                     }
                 ],
                 "description": "Updates an author's info",
@@ -308,7 +305,7 @@
             "delete": {
                 "security": [
                     {
-                        "ApiKeyAuth": []
+                        "BearerAuth": []
                     }
                 ],
                 "description": "Deletes an author by ID",
@@ -407,17 +404,12 @@
                             }
                         }
                     }
-                },
-                "security": [
-                    {
-                        "ApiKeyAuth": []
-                    }
-                ]
+                }
             },
             "post": {
                 "security": [
                     {
-                        "ApiKeyAuth": []
+                        "BearerAuth": []
                     }
                 ],
                 "description": "Creates a new blog post for the logged-in author",
@@ -582,17 +574,12 @@
                             }
                         }
                     }
-                },
-                "security": [
-                    {
-                        "ApiKeyAuth": []
-                    }
-                ]
+                }
             },
             "put": {
                 "security": [
                     {
-                        "ApiKeyAuth": []
+                        "BearerAuth": []
                     }
                 ],
                 "description": "Updates blog details by ID",
@@ -654,7 +641,7 @@
             "delete": {
                 "security": [
                     {
-                        "ApiKeyAuth": []
+                        "BearerAuth": []
                     }
                 ],
                 "description": "Deletes a blog by its ID",
@@ -709,7 +696,7 @@
             "patch": {
                 "security": [
                     {
-                        "ApiKeyAuth": []
+                        "BearerAuth": []
                     }
                 ],
                 "description": "Adds the logged-in user's like to a blog",
@@ -782,7 +769,7 @@
             "patch": {
                 "security": [
                     {
-                        "ApiKeyAuth": []
+                        "BearerAuth": []
                     }
                 ],
                 "description": "Removes the logged-in user's like from a blog",
@@ -1151,6 +1138,13 @@
                         "type": "string"
                     }
                 },
+                "metadata": {
+                    "description": "e.g. { tech_stack: \"...\" }",
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                },
                 "readers": {
                     "type": "integer"
                 },
@@ -1411,20 +1405,6 @@
                     "type": "string"
                 }
             }
-        }
-    },
-    "host": "localhost:8080",
-    "basePath": "/",
-    "schemes": [
-        "http",
-        "https"
-    ],
-    "securityDefinitions": {
-        "ApiKeyAuth": {
-            "type": "apiKey",
-            "name": "Authorization",
-            "in": "header",
-            "description": "Bearer JWT token. Format: Authorization: Bearer <token>"
         }
     }
 }

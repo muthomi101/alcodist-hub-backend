@@ -17,6 +17,11 @@ definitions:
         items:
           type: string
         type: array
+      metadata:
+        additionalProperties:
+          type: string
+        description: 'e.g. { tech_stack: "..." }'
+        type: object
       readers:
         type: integer
       title:
@@ -513,7 +518,7 @@ paths:
               type: string
             type: object
       security:
-      - ApiKeyAuth: []
+      - BearerAuth: []
       summary: Create a new blog
       tags:
       - Blogs
@@ -548,7 +553,7 @@ paths:
               type: string
             type: object
       security:
-      - ApiKeyAuth: []
+      - BearerAuth: []
       summary: Delete a blog
       tags:
       - Blogs
@@ -618,7 +623,7 @@ paths:
               type: string
             type: object
       security:
-      - ApiKeyAuth: []
+      - BearerAuth: []
       summary: Update a blog
       tags:
       - Blogs

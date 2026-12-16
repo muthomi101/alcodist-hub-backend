@@ -53,4 +53,3 @@ func (r *ShareRepository) List(ctx context.Context, blogID primitive.ObjectID) (
 
 	return shares, nil
 }
-
