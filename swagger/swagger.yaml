@@ -1,4 +1,3 @@
-basePath: /
 definitions:
   blog.Blog:
     properties:
@@ -15,7 +14,6 @@ definitions:
       image_url:
         type: string
       likes:
-        description: '❤️ New feature: store user IDs who liked this blog'
         items:
           type: string
         type: array
@@ -23,7 +21,146 @@ definitions:
         type: integer
       title:
         type: string
+      type:
+        allOf:
+        - $ref: '#/definitions/blog.DocumentType'
+        description: 'New: blog, tdd, or case_study'
       updated_at:
+        type: string
+    type: object
+  blog.DocumentType:
+    enum:
+    - blog
+    - tdd
+    - case_study
+    type: string
+    x-enum-varnames:
+    - TypeBlog
+    - TypeTDD
+    - TypeCaseStudy
+  handler.CreateBlogRequest:
+    properties:
+      category:
+        example: technology
+        type: string
+      content:
+        example: Blog content goes here...
+        type: string
+      image_url:
+        example: https://example.com/image.jpg
+        type: string
+      title:
+        example: My First Blog
+        type: string
+      type:
+        example: blog
+        type: string
+    required:
+    - content
+    - title
+    type: object
+  handler.CreateCommentRequest:
+    properties:
+      blog_id:
+        example: 507f1f77bcf86cd799439011
+        type: string
+      content:
+        example: Great post!
+        type: string
+      username:
+        example: john_doe
+        type: string
+    required:
+    - blog_id
+    - content
+    - username
+    type: object
+  handler.CreateShareRequest:
+    properties:
+      blog_id:
+        example: 507f1f77bcf86cd799439011
+        type: string
+      platform:
+        example: twitter
+        type: string
+    required:
+    - blog_id
+    - platform
+    type: object
+  handler.LikeCommentRequest:
+    properties:
+      username:
+        example: john_doe
+        type: string
+    required:
+    - username
+    type: object
+  handler.LoginAuthorRequest:
+    properties:
+      email:
+        example: jane@example.com
+        type: string
+      password:
+        example: securePass123
+        type: string
+    required:
+    - email
+    - password
+    type: object
+  handler.RegisterAuthorRequest:
+    properties:
+      email:
+        example: jane@example.com
+        type: string
+      name:
+        example: Jane Doe
+        type: string
+      password:
+        example: securePass123
+        minLength: 6
+        type: string
+      phone:
+        example: "+1234567890"
+        type: string
+    required:
+    - email
+    - name
+    - password
+    type: object
+  handler.UpdateAuthorRequest:
+    properties:
+      avatar_url:
+        example: https://example.com/avatar.jpg
+        type: string
+      bio:
+        example: Software engineer
+        type: string
+      name:
+        example: Jane Doe
+        type: string
+      password:
+        example: newSecurePass123
+        type: string
+      phone:
+        example: "+1234567890"
+        type: string
+    type: object
+  handler.UpdateBlogRequest:
+    properties:
+      category:
+        example: technology
+        type: string
+      content:
+        example: Updated content...
+        type: string
+      image_url:
+        example: https://example.com/image.jpg
+        type: string
+      title:
+        example: My First Blog
+        type: string
+      type:
+        example: blog
         type: string
     type: object
   models.Comment:
@@ -65,19 +202,8 @@ definitions:
         description: e.g., Twitter, Facebook
         type: string
     type: object
-host: localhost:8080
 info:
-  contact:
-    email: support@razorblog.io
-    name: RazorBlog Support
-    url: http://razorblog.io
-  description: Backend API for RazorBlog including Authors, Blogs, Comments, Shares
-  license:
-    name: MIT
-    url: https://opensource.org/licenses/MIT
-  termsOfService: http://swagger.io/terms/
-  title: RazorBlog API
-  version: "1.0"
+  contact: {}
 paths:
   /authors/{id}:
     delete:
@@ -98,22 +224,24 @@ paths:
               type: string
             type: object
         "400":
-          description: Bad Request
+          description: invalid id
           schema:
             additionalProperties:
               type: string
             type: object
         "500":
-          description: Internal Server Error
+          description: internal server error
           schema:
             additionalProperties:
               type: string
             type: object
+      security:
+      - BearerAuth: []
       summary: Delete an author
       tags:
       - Authors
     get:
-      description: Retrieves an author by their ID
+      description: 'Private profile: returns all info'
       parameters:
       - description: Author ID
         in: path
@@ -129,17 +257,19 @@ paths:
             additionalProperties: true
             type: object
         "400":
-          description: Bad Request
+          description: invalid id
           schema:
             additionalProperties:
               type: string
             type: object
         "404":
-          description: Not Found
+          description: author not found
           schema:
             additionalProperties:
               type: string
             type: object
+      security:
+      - BearerAuth: []
       summary: Get author by ID
       tags:
       - Authors
@@ -153,12 +283,12 @@ paths:
         name: id
         required: true
         type: string
-      - description: Updated fields (name, email, phone, password)
+      - description: Updated fields (name, phone, avatar_url, bio, password)
         in: body
         name: author
         required: true
         schema:
-          type: object
+          $ref: '#/definitions/handler.UpdateAuthorRequest'
       produces:
       - application/json
       responses:
@@ -169,17 +299,25 @@ paths:
               type: string
             type: object
         "400":
-          description: Bad Request
+          description: bad request or invalid id
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: author not found
           schema:
             additionalProperties:
               type: string
             type: object
         "500":
-          description: Internal Server Error
+          description: internal server error
           schema:
             additionalProperties:
               type: string
             type: object
+      security:
+      - BearerAuth: []
       summary: Update an author
       tags:
       - Authors
@@ -194,37 +332,66 @@ paths:
         name: credentials
         required: true
         schema:
-          additionalProperties:
-            type: string
-          type: object
+          $ref: '#/definitions/handler.LoginAuthorRequest'
       produces:
       - application/json
       responses:
         "200":
           description: OK
           schema:
-            additionalProperties:
-              type: string
+            additionalProperties: true
             type: object
         "400":
-          description: Bad Request
+          description: bad request
           schema:
             additionalProperties:
               type: string
             type: object
         "401":
-          description: Unauthorized
+          description: invalid credentials
           schema:
             additionalProperties:
               type: string
             type: object
         "500":
-          description: Internal Server Error
+          description: internal server error
           schema:
             additionalProperties:
               type: string
             type: object
       summary: Author login
+      tags:
+      - Authors
+  /authors/public/{id}:
+    get:
+      description: 'Public profile: only name, bio, avatar'
+      parameters:
+      - description: Author ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: invalid author id
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: author not found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Get public author profile
       tags:
       - Authors
   /authors/register:
@@ -238,9 +405,7 @@ paths:
         name: author
         required: true
         schema:
-          additionalProperties:
-            type: string
-          type: object
+          $ref: '#/definitions/handler.RegisterAuthorRequest'
       produces:
       - application/json
       responses:
@@ -250,19 +415,19 @@ paths:
             additionalProperties: true
             type: object
         "400":
-          description: Bad Request
+          description: bad request
           schema:
             additionalProperties:
               type: string
             type: object
         "409":
-          description: Conflict
+          description: email already registered
           schema:
             additionalProperties:
               type: string
             type: object
         "500":
-          description: Internal Server Error
+          description: internal server error
           schema:
             additionalProperties:
               type: string
@@ -277,11 +442,14 @@ paths:
       - default: 10
         description: Limit number of blogs
         in: query
+        maximum: 100
+        minimum: 1
         name: limit
         type: integer
       - default: 0
         description: Number of blogs to skip
         in: query
+        minimum: 0
         name: skip
         type: integer
       produces:
@@ -294,7 +462,7 @@ paths:
               $ref: '#/definitions/blog.Blog'
             type: array
         "500":
-          description: Internal Server Error
+          description: internal server error
           schema:
             additionalProperties:
               type: string
@@ -312,9 +480,7 @@ paths:
         name: blog
         required: true
         schema:
-          additionalProperties:
-            type: string
-          type: object
+          $ref: '#/definitions/handler.CreateBlogRequest'
       produces:
       - application/json
       responses:
@@ -323,102 +489,34 @@ paths:
           schema:
             $ref: '#/definitions/blog.Blog'
         "400":
-          description: Bad Request
+          description: bad request
           schema:
             additionalProperties:
               type: string
             type: object
         "401":
-          description: Unauthorized
+          description: unauthorized
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "403":
+          description: forbidden
           schema:
             additionalProperties:
               type: string
             type: object
         "500":
-          description: Internal Server Error
+          description: internal server error
           schema:
             additionalProperties:
               type: string
             type: object
+      security:
+      - ApiKeyAuth: []
       summary: Create a new blog
       tags:
       - Blogs
-  /blogs/{blog_id}/comments:
-    get:
-      description: Returns a paginated list of comments for a specific blog
-      parameters:
-      - description: Blog ID
-        in: path
-        name: blog_id
-        required: true
-        type: string
-      - default: 10
-        description: Limit number of comments
-        in: query
-        name: limit
-        type: integer
-      - default: 0
-        description: Number of comments to skip
-        in: query
-        name: skip
-        type: integer
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            items:
-              $ref: '#/definitions/models.Comment'
-            type: array
-        "400":
-          description: Bad Request
-          schema:
-            additionalProperties:
-              type: string
-            type: object
-        "500":
-          description: Internal Server Error
-          schema:
-            additionalProperties:
-              type: string
-            type: object
-      summary: List comments for a blog
-      tags:
-      - Comments
-  /blogs/{blog_id}/shares:
-    get:
-      description: Returns a list of shares for a specific blog post
-      parameters:
-      - description: Blog ID
-        in: path
-        name: blog_id
-        required: true
-        type: string
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: OK
-          schema:
-            items:
-              $ref: '#/definitions/models.Share'
-            type: array
-        "400":
-          description: Bad Request
-          schema:
-            additionalProperties:
-              type: string
-            type: object
-        "500":
-          description: Internal Server Error
-          schema:
-            additionalProperties:
-              type: string
-            type: object
-      summary: List shares for a blog
-      tags:
-      - Shares
   /blogs/{id}:
     delete:
       description: Deletes a blog by its ID
@@ -438,17 +536,19 @@ paths:
               type: string
             type: object
         "400":
-          description: Bad Request
+          description: invalid blog ID
           schema:
             additionalProperties:
               type: string
             type: object
         "404":
-          description: Not Found
+          description: blog not found
           schema:
             additionalProperties:
               type: string
             type: object
+      security:
+      - ApiKeyAuth: []
       summary: Delete a blog
       tags:
       - Blogs
@@ -468,13 +568,13 @@ paths:
           schema:
             $ref: '#/definitions/blog.Blog'
         "400":
-          description: Bad Request
+          description: invalid blog ID
           schema:
             additionalProperties:
               type: string
             type: object
         "404":
-          description: Not Found
+          description: blog not found
           schema:
             additionalProperties:
               type: string
@@ -492,14 +592,12 @@ paths:
         name: id
         required: true
         type: string
-      - description: Updated blog fields (title, content, image_url, category)
+      - description: Updated blog fields
         in: body
         name: blog
         required: true
         schema:
-          additionalProperties:
-            type: string
-          type: object
+          $ref: '#/definitions/handler.UpdateBlogRequest'
       produces:
       - application/json
       responses:
@@ -508,17 +606,19 @@ paths:
           schema:
             $ref: '#/definitions/blog.Blog'
         "400":
-          description: Bad Request
+          description: bad request or invalid blog ID
           schema:
             additionalProperties:
               type: string
             type: object
         "404":
-          description: Not Found
+          description: blog not found
           schema:
             additionalProperties:
               type: string
             type: object
+      security:
+      - ApiKeyAuth: []
       summary: Update a blog
       tags:
       - Blogs
@@ -541,25 +641,31 @@ paths:
               type: string
             type: object
         "400":
-          description: Bad Request
+          description: invalid blog ID
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "401":
+          description: unauthorized
           schema:
             additionalProperties:
               type: string
             type: object
         "404":
-          description: Not Found
+          description: blog not found
           schema:
             additionalProperties:
               type: string
             type: object
         "500":
-          description: Internal Server Error
+          description: internal server error
           schema:
             additionalProperties:
               type: string
             type: object
       security:
-      - ApiKeyAuth: []
+      - BearerAuth: []
       summary: Like a blog
       tags:
       - Blogs
@@ -582,26 +688,65 @@ paths:
               type: string
             type: object
         "400":
-          description: Bad Request
+          description: invalid blog ID
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "401":
+          description: unauthorized
           schema:
             additionalProperties:
               type: string
             type: object
         "404":
-          description: Not Found
+          description: blog not found
           schema:
             additionalProperties:
               type: string
             type: object
         "500":
-          description: Internal Server Error
+          description: internal server error
           schema:
             additionalProperties:
               type: string
             type: object
       security:
-      - ApiKeyAuth: []
+      - BearerAuth: []
       summary: Unlike a blog
+      tags:
+      - Blogs
+  /blogs/author/{author_id}:
+    get:
+      description: Retrieves all blogs created by the given author ID
+      parameters:
+      - description: Author ID
+        in: path
+        name: author_id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/blog.Blog'
+            type: array
+        "400":
+          description: invalid author ID
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: internal server error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: List blogs for a specific author
       tags:
       - Blogs
   /comments:
@@ -615,9 +760,7 @@ paths:
         name: comment
         required: true
         schema:
-          additionalProperties:
-            type: string
-          type: object
+          $ref: '#/definitions/handler.CreateCommentRequest'
       produces:
       - application/json
       responses:
@@ -626,18 +769,64 @@ paths:
           schema:
             $ref: '#/definitions/models.Comment'
         "400":
-          description: Bad Request
+          description: bad request
           schema:
             additionalProperties:
               type: string
             type: object
         "500":
-          description: Internal Server Error
+          description: internal server error
           schema:
             additionalProperties:
               type: string
             type: object
       summary: Create a new comment
+      tags:
+      - Comments
+  /comments/{blog_id}:
+    get:
+      description: Returns a paginated list of comments for a specific blog
+      parameters:
+      - description: Blog ID
+        in: path
+        name: blog_id
+        required: true
+        type: string
+      - default: 10
+        description: Limit number of comments
+        in: query
+        maximum: 100
+        minimum: 1
+        name: limit
+        type: integer
+      - default: 0
+        description: Number of comments to skip
+        in: query
+        minimum: 0
+        name: skip
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/models.Comment'
+            type: array
+        "400":
+          description: invalid blog ID
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: internal server error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: List comments for a blog
       tags:
       - Comments
   /comments/{id}/like:
@@ -656,9 +845,7 @@ paths:
         name: body
         required: true
         schema:
-          additionalProperties:
-            type: string
-          type: object
+          $ref: '#/definitions/handler.LikeCommentRequest'
       produces:
       - application/json
       responses:
@@ -667,7 +854,7 @@ paths:
           schema:
             $ref: '#/definitions/models.Comment'
         "400":
-          description: Bad Request
+          description: bad request or already liked
           schema:
             additionalProperties:
               type: string
@@ -686,9 +873,7 @@ paths:
         name: share
         required: true
         schema:
-          additionalProperties:
-            type: string
-          type: object
+          $ref: '#/definitions/handler.CreateShareRequest'
       produces:
       - application/json
       responses:
@@ -697,13 +882,13 @@ paths:
           schema:
             $ref: '#/definitions/models.Share'
         "400":
-          description: Bad Request
+          description: bad request
           schema:
             additionalProperties:
               type: string
             type: object
         "500":
-          description: Internal Server Error
+          description: internal server error
           schema:
             additionalProperties:
               type: string
@@ -711,6 +896,37 @@ paths:
       summary: Create a new share
       tags:
       - Shares
-schemes:
-- http
+  /shares/{blog_id}:
+    get:
+      description: Returns a list of shares for a specific blog post
+      parameters:
+      - description: Blog ID
+        in: path
+        name: blog_id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/models.Share'
+            type: array
+        "400":
+          description: invalid blog ID
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "500":
+          description: internal server error
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: List shares for a blog
+      tags:
+      - Shares
 swagger: "2.0"

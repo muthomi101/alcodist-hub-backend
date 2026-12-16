@@ -4,8 +4,11 @@ import (
 	"context"
 	"go.mongodb.org/mongo-driver/bson"
 	"go.mongodb.org/mongo-driver/bson/primitive"
+
 	"razorblog-backend/internal/models/author"
 	"razorblog-backend/internal/models/blog"
+	commentmodels "razorblog-backend/internal/models/comment"
+	sharemodels "razorblog-backend/internal/models/share"
 )
 
 type IBlogRepository interface {
@@ -27,3 +30,23 @@ type IAuthorRepository interface {
 	UpdateAuthor(id primitive.ObjectID, update bson.M) error
 	DeleteAuthor(id primitive.ObjectID) error
 }
+
+type ICommentRepository interface {
+	Create(ctx context.Context, cmt *commentmodels.Comment) (*commentmodels.Comment, error)
+	List(ctx context.Context, blogID primitive.ObjectID, limit, skip int64) ([]*commentmodels.Comment, error)
+	Like(ctx context.Context, commentID primitive.ObjectID, username string) (*commentmodels.Comment, error)
+	Delete(ctx context.Context, commentID primitive.ObjectID) error
+}
+
+type IShareRepository interface {
+	Create(ctx context.Context, s *sharemodels.Share) (*sharemodels.Share, error)
+	List(ctx context.Context, blogID primitive.ObjectID) ([]*sharemodels.Share, error)
+}
+
+// Compile-time checks that concrete implementations satisfy the interfaces.
+var (
+	_ IBlogRepository    = (*BlogRepository)(nil)
+	_ IAuthorRepository  = (*AuthorRepository)(nil)
+	_ ICommentRepository = (*CommentRepository)(nil)
+	_ IShareRepository   = (*ShareRepository)(nil)
+)

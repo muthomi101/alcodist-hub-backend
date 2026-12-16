@@ -69,18 +69,32 @@ cp .env-example .env
 
 The application reads these environment variables:
 
-| Variable | Purpose |
-|---|---|
-| `MONGO_URI` | MongoDB connection URI |
-| `JWT_SECRET` | Secret used for JWT signing and validation |
-| `PORT` | HTTP server port; set to `8080` to use the configured Docker port and documented local URL |
+| Variable | Purpose | Required |
+|---|---|---|
+| `PORT` | HTTP server port; default `8080` | No |
+| `MONGO_URI` | MongoDB connection URI | Yes |
+| `MONGO_DB_NAME` | MongoDB database name; default `razorblog` | No |
+| `JWT_SECRET` | Secret used to sign and verify JWT tokens | Yes |
+| `ALLOWED_ORIGINS` | Comma-separated list of frontend origins allowed by CORS (production) | Yes* |
+| `FOUNDER_EMAIL` | Email of the author to assign the `founder` role during migration | No |
+| `READ_TIMEOUT` | HTTP read timeout; default `10s` | No |
+| `WRITE_TIMEOUT` | HTTP write timeout; default `10s` | No |
+| `HEADER_TIMEOUT` | HTTP header read timeout; default `10s` | No |
+| `IDLE_TIMEOUT` | HTTP idle timeout; default `120s` | No |
+
+\* `ALLOWED_ORIGINS` is required in production. When unset, cross-origin requests are denied by default. Set it to your frontend's production domain(s), for example:
+
+```dotenv
+ALLOWED_ORIGINS=https://your-frontend.vercel.app,https://app.example.com
+```
 
 For example:
 
 ```dotenv
-JWT_SECRET=replace-with-a-long-random-secret
+JWT_SECRET=replace-with-a-long-random-secret-at-least-32-chars
 MONGO_URI=mongodb://localhost:27017
 PORT=8080
+ALLOWED_ORIGINS=http://localhost:5173
 ```
 
 The application connects to the `razorblog` MongoDB database. The sample values in `.env-example` are placeholders. Keep real credentials out of version control.
@@ -168,9 +182,33 @@ http://localhost:8080/swagger/index.html
 
 Generated Swagger assets are in `swagger/`.
 
-## CORS note
+## CORS and security
 
-The server currently allows all origins in its CORS configuration, with a source-code comment identifying this as testing-only. Review and restrict the allowed origins before deploying to production.
+The server no longer allows all origins by default. Cross-origin requests are
+restricted to the origins listed in `ALLOWED_ORIGINS`. Configure this before
+deploying to production; otherwise the frontend will be blocked from calling
+the API.
+
+`JWT_SECRET` is required at startup and the service refuses to start without
+it, preventing accidental deployment with a weak or missing secret.
+
+## Migrations
+
+One-time data migrations run via:
+
+```bash
+go run ./cmd/migrate
+```
+
+This backfills missing author roles (`guest`), assigns the `founder` role to
+the email in `FOUNDER_EMAIL`, backfills missing blog types (`blog`), and
+backfills missing author bios.
+
+## Graceful shutdown
+
+The HTTP server honors `SIGINT`/`SIGTERM` and shuts down with a 15-second
+grace period, allowing in-flight requests to complete before the process exits.
+
 
 ## License
 

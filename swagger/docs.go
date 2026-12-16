@@ -9,16 +9,7 @@ const docTemplate = `{
     "info": {
         "description": "{{escape .Description}}",
         "title": "{{.Title}}",
-        "termsOfService": "http://swagger.io/terms/",
-        "contact": {
-            "name": "RazorBlog Support",
-            "url": "http://razorblog.io",
-            "email": "support@razorblog.io"
-        },
-        "license": {
-            "name": "MIT",
-            "url": "https://opensource.org/licenses/MIT"
-        },
+        "contact": {},
         "version": "{{.Version}}"
     },
     "host": "{{.Host}}",
@@ -44,10 +35,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/handler.LoginAuthorRequest"
                         }
                     }
                 ],
@@ -56,13 +44,11 @@ const docTemplate = `{
                         "description": "OK",
                         "schema": {
                             "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "additionalProperties": true
                         }
                     },
                     "400": {
-                        "description": "Bad Request",
+                        "description": "bad request",
                         "schema": {
                             "type": "object",
                             "additionalProperties": {
@@ -71,7 +57,7 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "Unauthorized",
+                        "description": "invalid credentials",
                         "schema": {
                             "type": "object",
                             "additionalProperties": {
@@ -80,7 +66,55 @@ const docTemplate = `{
                         }
                     },
                     "500": {
-                        "description": "Internal Server Error",
+                        "description": "internal server error",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/authors/public/{id}": {
+            "get": {
+                "description": "Public profile: only name, bio, avatar",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Authors"
+                ],
+                "summary": "Get public author profile",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Author ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": true
+                        }
+                    },
+                    "400": {
+                        "description": "invalid author id",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "author not found",
                         "schema": {
                             "type": "object",
                             "additionalProperties": {
@@ -111,10 +145,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/handler.RegisterAuthorRequest"
                         }
                     }
                 ],
@@ -127,7 +158,7 @@ const docTemplate = `{
                         }
                     },
                     "400": {
-                        "description": "Bad Request",
+                        "description": "bad request",
                         "schema": {
                             "type": "object",
                             "additionalProperties": {
@@ -136,7 +167,7 @@ const docTemplate = `{
                         }
                     },
                     "409": {
-                        "description": "Conflict",
+                        "description": "email already registered",
                         "schema": {
                             "type": "object",
                             "additionalProperties": {
@@ -145,7 +176,7 @@ const docTemplate = `{
                         }
                     },
                     "500": {
-                        "description": "Internal Server Error",
+                        "description": "internal server error",
                         "schema": {
                             "type": "object",
                             "additionalProperties": {
@@ -158,7 +189,12 @@ const docTemplate = `{
         },
         "/authors/{id}": {
             "get": {
-                "description": "Retrieves an author by their ID",
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Private profile: returns all info",
                 "produces": [
                     "application/json"
                 ],
@@ -184,7 +220,7 @@ const docTemplate = `{
                         }
                     },
                     "400": {
-                        "description": "Bad Request",
+                        "description": "invalid id",
                         "schema": {
                             "type": "object",
                             "additionalProperties": {
@@ -193,7 +229,7 @@ const docTemplate = `{
                         }
                     },
                     "404": {
-                        "description": "Not Found",
+                        "description": "author not found",
                         "schema": {
                             "type": "object",
                             "additionalProperties": {
@@ -204,6 +240,11 @@ const docTemplate = `{
                 }
             },
             "put": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
                 "description": "Updates an author's info",
                 "consumes": [
                     "application/json"
@@ -224,12 +265,12 @@ const docTemplate = `{
                         "required": true
                     },
                     {
-                        "description": "Updated fields (name, email, phone, password)",
+                        "description": "Updated fields (name, phone, avatar_url, bio, password)",
                         "name": "author",
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "type": "object"
+                            "$ref": "#/definitions/handler.UpdateAuthorRequest"
                         }
                     }
                 ],
@@ -244,7 +285,16 @@ const docTemplate = `{
                         }
                     },
                     "400": {
-                        "description": "Bad Request",
+                        "description": "bad request or invalid id",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "author not found",
                         "schema": {
                             "type": "object",
                             "additionalProperties": {
@@ -253,7 +303,7 @@ const docTemplate = `{
                         }
                     },
                     "500": {
-                        "description": "Internal Server Error",
+                        "description": "internal server error",
                         "schema": {
                             "type": "object",
                             "additionalProperties": {
@@ -264,6 +314,11 @@ const docTemplate = `{
                 }
             },
             "delete": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
                 "description": "Deletes an author by ID",
                 "produces": [
                     "application/json"
@@ -292,7 +347,7 @@ const docTemplate = `{
                         }
                     },
                     "400": {
-                        "description": "Bad Request",
+                        "description": "invalid id",
                         "schema": {
                             "type": "object",
                             "additionalProperties": {
@@ -301,7 +356,7 @@ const docTemplate = `{
                         }
                     },
                     "500": {
-                        "description": "Internal Server Error",
+                        "description": "internal server error",
                         "schema": {
                             "type": "object",
                             "additionalProperties": {
@@ -324,6 +379,8 @@ const docTemplate = `{
                 "summary": "List blogs",
                 "parameters": [
                     {
+                        "maximum": 100,
+                        "minimum": 1,
                         "type": "integer",
                         "default": 10,
                         "description": "Limit number of blogs",
@@ -331,6 +388,7 @@ const docTemplate = `{
                         "in": "query"
                     },
                     {
+                        "minimum": 0,
                         "type": "integer",
                         "default": 0,
                         "description": "Number of blogs to skip",
@@ -349,7 +407,7 @@ const docTemplate = `{
                         }
                     },
                     "500": {
-                        "description": "Internal Server Error",
+                        "description": "internal server error",
                         "schema": {
                             "type": "object",
                             "additionalProperties": {
@@ -360,6 +418,11 @@ const docTemplate = `{
                 }
             },
             "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
                 "description": "Creates a new blog post for the logged-in author",
                 "consumes": [
                     "application/json"
@@ -378,10 +441,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/handler.CreateBlogRequest"
                         }
                     }
                 ],
@@ -393,7 +453,7 @@ const docTemplate = `{
                         }
                     },
                     "400": {
-                        "description": "Bad Request",
+                        "description": "bad request",
                         "schema": {
                             "type": "object",
                             "additionalProperties": {
@@ -402,7 +462,16 @@ const docTemplate = `{
                         }
                     },
                     "401": {
-                        "description": "Unauthorized",
+                        "description": "unauthorized",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "forbidden",
                         "schema": {
                             "type": "object",
                             "additionalProperties": {
@@ -411,7 +480,7 @@ const docTemplate = `{
                         }
                     },
                     "500": {
-                        "description": "Internal Server Error",
+                        "description": "internal server error",
                         "schema": {
                             "type": "object",
                             "additionalProperties": {
@@ -422,85 +491,21 @@ const docTemplate = `{
                 }
             }
         },
-        "/blogs/{blog_id}/comments": {
+        "/blogs/author/{author_id}": {
             "get": {
-                "description": "Returns a paginated list of comments for a specific blog",
+                "description": "Retrieves all blogs created by the given author ID",
                 "produces": [
                     "application/json"
                 ],
                 "tags": [
-                    "Comments"
+                    "Blogs"
                 ],
-                "summary": "List comments for a blog",
+                "summary": "List blogs for a specific author",
                 "parameters": [
                     {
                         "type": "string",
-                        "description": "Blog ID",
-                        "name": "blog_id",
-                        "in": "path",
-                        "required": true
-                    },
-                    {
-                        "type": "integer",
-                        "default": 10,
-                        "description": "Limit number of comments",
-                        "name": "limit",
-                        "in": "query"
-                    },
-                    {
-                        "type": "integer",
-                        "default": 0,
-                        "description": "Number of comments to skip",
-                        "name": "skip",
-                        "in": "query"
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "OK",
-                        "schema": {
-                            "type": "array",
-                            "items": {
-                                "$ref": "#/definitions/models.Comment"
-                            }
-                        }
-                    },
-                    "400": {
-                        "description": "Bad Request",
-                        "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
-                        }
-                    },
-                    "500": {
-                        "description": "Internal Server Error",
-                        "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        "/blogs/{blog_id}/shares": {
-            "get": {
-                "description": "Returns a list of shares for a specific blog post",
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "Shares"
-                ],
-                "summary": "List shares for a blog",
-                "parameters": [
-                    {
-                        "type": "string",
-                        "description": "Blog ID",
-                        "name": "blog_id",
+                        "description": "Author ID",
+                        "name": "author_id",
                         "in": "path",
                         "required": true
                     }
@@ -511,12 +516,12 @@ const docTemplate = `{
                         "schema": {
                             "type": "array",
                             "items": {
-                                "$ref": "#/definitions/models.Share"
+                                "$ref": "#/definitions/blog.Blog"
                             }
                         }
                     },
                     "400": {
-                        "description": "Bad Request",
+                        "description": "invalid author ID",
                         "schema": {
                             "type": "object",
                             "additionalProperties": {
@@ -525,7 +530,7 @@ const docTemplate = `{
                         }
                     },
                     "500": {
-                        "description": "Internal Server Error",
+                        "description": "internal server error",
                         "schema": {
                             "type": "object",
                             "additionalProperties": {
@@ -563,7 +568,7 @@ const docTemplate = `{
                         }
                     },
                     "400": {
-                        "description": "Bad Request",
+                        "description": "invalid blog ID",
                         "schema": {
                             "type": "object",
                             "additionalProperties": {
@@ -572,7 +577,7 @@ const docTemplate = `{
                         }
                     },
                     "404": {
-                        "description": "Not Found",
+                        "description": "blog not found",
                         "schema": {
                             "type": "object",
                             "additionalProperties": {
@@ -583,6 +588,11 @@ const docTemplate = `{
                 }
             },
             "put": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
                 "description": "Updates blog details by ID",
                 "consumes": [
                     "application/json"
@@ -603,15 +613,12 @@ const docTemplate = `{
                         "required": true
                     },
                     {
-                        "description": "Updated blog fields (title, content, image_url, category)",
+                        "description": "Updated blog fields",
                         "name": "blog",
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/handler.UpdateBlogRequest"
                         }
                     }
                 ],
@@ -623,7 +630,7 @@ const docTemplate = `{
                         }
                     },
                     "400": {
-                        "description": "Bad Request",
+                        "description": "bad request or invalid blog ID",
                         "schema": {
                             "type": "object",
                             "additionalProperties": {
@@ -632,7 +639,7 @@ const docTemplate = `{
                         }
                     },
                     "404": {
-                        "description": "Not Found",
+                        "description": "blog not found",
                         "schema": {
                             "type": "object",
                             "additionalProperties": {
@@ -643,6 +650,11 @@ const docTemplate = `{
                 }
             },
             "delete": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
                 "description": "Deletes a blog by its ID",
                 "produces": [
                     "application/json"
@@ -671,7 +683,7 @@ const docTemplate = `{
                         }
                     },
                     "400": {
-                        "description": "Bad Request",
+                        "description": "invalid blog ID",
                         "schema": {
                             "type": "object",
                             "additionalProperties": {
@@ -680,7 +692,7 @@ const docTemplate = `{
                         }
                     },
                     "404": {
-                        "description": "Not Found",
+                        "description": "blog not found",
                         "schema": {
                             "type": "object",
                             "additionalProperties": {
@@ -695,7 +707,7 @@ const docTemplate = `{
             "patch": {
                 "security": [
                     {
-                        "ApiKeyAuth": []
+                        "BearerAuth": []
                     }
                 ],
                 "description": "Adds the logged-in user's like to a blog",
@@ -726,7 +738,16 @@ const docTemplate = `{
                         }
                     },
                     "400": {
-                        "description": "Bad Request",
+                        "description": "invalid blog ID",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "unauthorized",
                         "schema": {
                             "type": "object",
                             "additionalProperties": {
@@ -735,7 +756,7 @@ const docTemplate = `{
                         }
                     },
                     "404": {
-                        "description": "Not Found",
+                        "description": "blog not found",
                         "schema": {
                             "type": "object",
                             "additionalProperties": {
@@ -744,7 +765,7 @@ const docTemplate = `{
                         }
                     },
                     "500": {
-                        "description": "Internal Server Error",
+                        "description": "internal server error",
                         "schema": {
                             "type": "object",
                             "additionalProperties": {
@@ -759,7 +780,7 @@ const docTemplate = `{
             "patch": {
                 "security": [
                     {
-                        "ApiKeyAuth": []
+                        "BearerAuth": []
                     }
                 ],
                 "description": "Removes the logged-in user's like from a blog",
@@ -790,7 +811,16 @@ const docTemplate = `{
                         }
                     },
                     "400": {
-                        "description": "Bad Request",
+                        "description": "invalid blog ID",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "unauthorized",
                         "schema": {
                             "type": "object",
                             "additionalProperties": {
@@ -799,7 +829,7 @@ const docTemplate = `{
                         }
                     },
                     "404": {
-                        "description": "Not Found",
+                        "description": "blog not found",
                         "schema": {
                             "type": "object",
                             "additionalProperties": {
@@ -808,7 +838,7 @@ const docTemplate = `{
                         }
                     },
                     "500": {
-                        "description": "Internal Server Error",
+                        "description": "internal server error",
                         "schema": {
                             "type": "object",
                             "additionalProperties": {
@@ -839,10 +869,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/handler.CreateCommentRequest"
                         }
                     }
                 ],
@@ -854,7 +881,7 @@ const docTemplate = `{
                         }
                     },
                     "400": {
-                        "description": "Bad Request",
+                        "description": "bad request",
                         "schema": {
                             "type": "object",
                             "additionalProperties": {
@@ -863,7 +890,74 @@ const docTemplate = `{
                         }
                     },
                     "500": {
-                        "description": "Internal Server Error",
+                        "description": "internal server error",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/comments/{blog_id}": {
+            "get": {
+                "description": "Returns a paginated list of comments for a specific blog",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Comments"
+                ],
+                "summary": "List comments for a blog",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Blog ID",
+                        "name": "blog_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "maximum": 100,
+                        "minimum": 1,
+                        "type": "integer",
+                        "default": 10,
+                        "description": "Limit number of comments",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "minimum": 0,
+                        "type": "integer",
+                        "default": 0,
+                        "description": "Number of comments to skip",
+                        "name": "skip",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/models.Comment"
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "invalid blog ID",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "internal server error",
                         "schema": {
                             "type": "object",
                             "additionalProperties": {
@@ -901,10 +995,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/handler.LikeCommentRequest"
                         }
                     }
                 ],
@@ -916,7 +1007,7 @@ const docTemplate = `{
                         }
                     },
                     "400": {
-                        "description": "Bad Request",
+                        "description": "bad request or already liked",
                         "schema": {
                             "type": "object",
                             "additionalProperties": {
@@ -947,10 +1038,7 @@ const docTemplate = `{
                         "in": "body",
                         "required": true,
                         "schema": {
-                            "type": "object",
-                            "additionalProperties": {
-                                "type": "string"
-                            }
+                            "$ref": "#/definitions/handler.CreateShareRequest"
                         }
                     }
                 ],
@@ -962,7 +1050,7 @@ const docTemplate = `{
                         }
                     },
                     "400": {
-                        "description": "Bad Request",
+                        "description": "bad request",
                         "schema": {
                             "type": "object",
                             "additionalProperties": {
@@ -971,7 +1059,57 @@ const docTemplate = `{
                         }
                     },
                     "500": {
-                        "description": "Internal Server Error",
+                        "description": "internal server error",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/shares/{blog_id}": {
+            "get": {
+                "description": "Returns a list of shares for a specific blog post",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Shares"
+                ],
+                "summary": "List shares for a blog",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Blog ID",
+                        "name": "blog_id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/models.Share"
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "invalid blog ID",
+                        "schema": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "internal server error",
                         "schema": {
                             "type": "object",
                             "additionalProperties": {
@@ -1006,7 +1144,6 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "likes": {
-                    "description": "❤️ New feature: store user IDs who liked this blog",
                     "type": "array",
                     "items": {
                         "type": "string"
@@ -1018,8 +1155,203 @@ const docTemplate = `{
                 "title": {
                     "type": "string"
                 },
+                "type": {
+                    "description": "New: blog, tdd, or case_study",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/blog.DocumentType"
+                        }
+                    ]
+                },
                 "updated_at": {
                     "type": "string"
+                }
+            }
+        },
+        "blog.DocumentType": {
+            "type": "string",
+            "enum": [
+                "blog",
+                "tdd",
+                "case_study"
+            ],
+            "x-enum-varnames": [
+                "TypeBlog",
+                "TypeTDD",
+                "TypeCaseStudy"
+            ]
+        },
+        "handler.CreateBlogRequest": {
+            "type": "object",
+            "required": [
+                "content",
+                "title"
+            ],
+            "properties": {
+                "category": {
+                    "type": "string",
+                    "example": "technology"
+                },
+                "content": {
+                    "type": "string",
+                    "example": "Blog content goes here..."
+                },
+                "image_url": {
+                    "type": "string",
+                    "example": "https://example.com/image.jpg"
+                },
+                "title": {
+                    "type": "string",
+                    "example": "My First Blog"
+                },
+                "type": {
+                    "type": "string",
+                    "example": "blog"
+                }
+            }
+        },
+        "handler.CreateCommentRequest": {
+            "type": "object",
+            "required": [
+                "blog_id",
+                "content",
+                "username"
+            ],
+            "properties": {
+                "blog_id": {
+                    "type": "string",
+                    "example": "507f1f77bcf86cd799439011"
+                },
+                "content": {
+                    "type": "string",
+                    "example": "Great post!"
+                },
+                "username": {
+                    "type": "string",
+                    "example": "john_doe"
+                }
+            }
+        },
+        "handler.CreateShareRequest": {
+            "type": "object",
+            "required": [
+                "blog_id",
+                "platform"
+            ],
+            "properties": {
+                "blog_id": {
+                    "type": "string",
+                    "example": "507f1f77bcf86cd799439011"
+                },
+                "platform": {
+                    "type": "string",
+                    "example": "twitter"
+                }
+            }
+        },
+        "handler.LikeCommentRequest": {
+            "type": "object",
+            "required": [
+                "username"
+            ],
+            "properties": {
+                "username": {
+                    "type": "string",
+                    "example": "john_doe"
+                }
+            }
+        },
+        "handler.LoginAuthorRequest": {
+            "type": "object",
+            "required": [
+                "email",
+                "password"
+            ],
+            "properties": {
+                "email": {
+                    "type": "string",
+                    "example": "jane@example.com"
+                },
+                "password": {
+                    "type": "string",
+                    "example": "securePass123"
+                }
+            }
+        },
+        "handler.RegisterAuthorRequest": {
+            "type": "object",
+            "required": [
+                "email",
+                "name",
+                "password"
+            ],
+            "properties": {
+                "email": {
+                    "type": "string",
+                    "example": "jane@example.com"
+                },
+                "name": {
+                    "type": "string",
+                    "example": "Jane Doe"
+                },
+                "password": {
+                    "type": "string",
+                    "minLength": 6,
+                    "example": "securePass123"
+                },
+                "phone": {
+                    "type": "string",
+                    "example": "+1234567890"
+                }
+            }
+        },
+        "handler.UpdateAuthorRequest": {
+            "type": "object",
+            "properties": {
+                "avatar_url": {
+                    "type": "string",
+                    "example": "https://example.com/avatar.jpg"
+                },
+                "bio": {
+                    "type": "string",
+                    "example": "Software engineer"
+                },
+                "name": {
+                    "type": "string",
+                    "example": "Jane Doe"
+                },
+                "password": {
+                    "type": "string",
+                    "example": "newSecurePass123"
+                },
+                "phone": {
+                    "type": "string",
+                    "example": "+1234567890"
+                }
+            }
+        },
+        "handler.UpdateBlogRequest": {
+            "type": "object",
+            "properties": {
+                "category": {
+                    "type": "string",
+                    "example": "technology"
+                },
+                "content": {
+                    "type": "string",
+                    "example": "Updated content..."
+                },
+                "image_url": {
+                    "type": "string",
+                    "example": "https://example.com/image.jpg"
+                },
+                "title": {
+                    "type": "string",
+                    "example": "My First Blog"
+                },
+                "type": {
+                    "type": "string",
+                    "example": "blog"
                 }
             }
         },
@@ -1083,10 +1415,10 @@ const docTemplate = `{
 
 // SwaggerInfo holds exported Swagger Info so clients can modify it
 var SwaggerInfo = &swag.Spec{
-	Version:          "1.0",
+	Version:          "1.0.0",
 	Host:             "localhost:8080",
 	BasePath:         "/",
-	Schemes:          []string{"http"},
+	Schemes:          []string{"http", "https"},
 	Title:            "RazorBlog API",
 	Description:      "Backend API for RazorBlog including Authors, Blogs, Comments, Shares",
 	InfoInstanceName: "swagger",

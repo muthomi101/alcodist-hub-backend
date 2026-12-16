@@ -7,17 +7,23 @@ import (
 	"github.com/gin-gonic/gin"
 	"go.mongodb.org/mongo-driver/bson/primitive"
 
-	"razorblog-backend/internal/repository"
 	models "razorblog-backend/internal/models/share"
+	"razorblog-backend/internal/repository"
 )
 
 // ShareHandler handles HTTP requests for blog shares
 type ShareHandler struct {
-	repo *repository.ShareRepository
+	repo repository.IShareRepository
 }
 
-func NewShareHandler(repo *repository.ShareRepository) *ShareHandler {
+func NewShareHandler(repo repository.IShareRepository) *ShareHandler {
 	return &ShareHandler{repo: repo}
+}
+
+// CreateShareRequest defines the payload for creating a share event.
+type CreateShareRequest struct {
+	BlogID   string `json:"blog_id" binding:"required" example:"507f1f77bcf86cd799439011"`
+	Platform string `json:"platform" binding:"required" example:"twitter"`
 }
 
 // CreateShare godoc
@@ -26,10 +32,10 @@ func NewShareHandler(repo *repository.ShareRepository) *ShareHandler {
 // @Tags Shares
 // @Accept json
 // @Produce json
-// @Param share body map[string]string true "Share info (blog_id, platform)"
+// @Param share body CreateShareRequest true "Share info (blog_id, platform)"
 // @Success 201 {object} models.Share
-// @Failure 400 {object} map[string]string
-// @Failure 500 {object} map[string]string
+// @Failure 400 {object} map[string]string "bad request"
+// @Failure 500 {object} map[string]string "internal server error"
 // @Router /shares [post]
 func (h *ShareHandler) CreateShare(c *gin.Context) {
 	var s models.Share
@@ -59,9 +65,9 @@ func (h *ShareHandler) CreateShare(c *gin.Context) {
 // @Produce json
 // @Param blog_id path string true "Blog ID"
 // @Success 200 {array} models.Share
-// @Failure 400 {object} map[string]string
-// @Failure 500 {object} map[string]string
-// @Router /blogs/{blog_id}/shares [get]
+// @Failure 400 {object} map[string]string "invalid blog ID"
+// @Failure 500 {object} map[string]string "internal server error"
+// @Router /shares/{blog_id} [get]
 func (h *ShareHandler) ListShares(c *gin.Context) {
 	blogIDStr := c.Param("blog_id")
 	blogID, err := primitive.ObjectIDFromHex(blogIDStr)
@@ -78,4 +84,3 @@ func (h *ShareHandler) ListShares(c *gin.Context) {
 
 	c.JSON(http.StatusOK, shares)
 }
-
