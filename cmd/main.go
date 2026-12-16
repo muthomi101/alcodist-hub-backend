@@ -1,3 +1,12 @@
+// @title RazorBlog API
+// @version 1.0
+// @description Production-grade blog backend API.
+// @host localhost:8080
+// @BasePath /
+
+// @securityDefinitions.apikey BearerAuth
+// @in header
+// @name Authorization
 package main
 
 import (

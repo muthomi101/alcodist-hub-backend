@@ -1,75 +1,29 @@
-version: "3.9"
-
-# ---------------------------------------------------------------------------
-# RazorBlog backend + MongoDB.
-#
-# Environment switch:
-#   Set APP_ENV=production to run in production mode (secure defaults).
-#   Default is development (looser CORS, no auth on docs).
-#
-# Usage:
-#   docker compose up -d                 # development
-#   APP_ENV=production docker compose up -d   # production
-# ---------------------------------------------------------------------------
-
 services:
-  # ------------------------------------------------------------------
-  # MongoDB (local dev database)
-  # ------------------------------------------------------------------
   mongodb:
     image: mongo:7-jammy
-    container_name: razorblog-mongodb
-    restart: unless-stopped
     ports:
       - "27017:27017"
     volumes:
       - mongodb_data:/data/db
-    healthcheck:
-      test: ["CMD-SHELL", "mongosh --quiet --eval 'db.runCommand({ ping: 1 }).ok' || exit 1"]
-      interval: 10s
-      timeout: 5s
-      start-period: 15s
-      retries: 5
     networks:
       - razorblog
 
-  # ------------------------------------------------------------------
-  # Backend API (Go + Gin)
-  # ------------------------------------------------------------------
   backend:
-    build:
-      context: .
-      dockerfile: Dockerfile
-    container_name: razorblog-backend
-    restart: unless-stopped
+    build: .
     ports:
       - "8080:8080"
     env_file:
       - .env
     environment:
-      # APP_ENV switch: development | production
-      APP_ENV: ${APP_ENV:-development}
-      # In production, override MONGO_URI to point at the mongodb service.
-      MONGO_URI: ${MONGO_URI:-mongodb://mongodb:27017}
+      - MONGO_URI=mongodb://mongodb:27017
     depends_on:
-      mongodb:
-        condition: service_healthy
-    healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/health || exit 1"]
-      interval: 30s
-      timeout: 5s
-      start-period: 10s
-      retries: 3
+      - mongodb
     networks:
       - razorblog
 
-# ---------------------------------------------------------------------------
-# Networks & volumes
-# ---------------------------------------------------------------------------
 networks:
   razorblog:
     driver: bridge
 
 volumes:
   mongodb_data:
-    driver: local
