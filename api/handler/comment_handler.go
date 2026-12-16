@@ -8,16 +8,16 @@ import (
 	"github.com/gin-gonic/gin"
 	"go.mongodb.org/mongo-driver/bson/primitive"
 
-	"razorblog-backend/internal/repository"
 	models "razorblog-backend/internal/models/comment"
+	"razorblog-backend/internal/repository"
 )
 
 // CommentHandler handles HTTP requests for comments
 type CommentHandler struct {
-	repo *repository.CommentRepository
+	repo repository.ICommentRepository
 }
 
-func NewCommentHandler(repo *repository.CommentRepository) *CommentHandler {
+func NewCommentHandler(repo repository.ICommentRepository) *CommentHandler {
 	return &CommentHandler{repo: repo}
 }
 
@@ -120,4 +120,3 @@ func (h *CommentHandler) LikeComment(c *gin.Context) {
 
 	c.JSON(http.StatusOK, updated)
 }
-

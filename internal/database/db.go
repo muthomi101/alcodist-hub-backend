@@ -1,30 +1,37 @@
 package database
 
 import (
-    "context"
-    "time"
+	"context"
+	"time"
 
-    "go.mongodb.org/mongo-driver/mongo"
-    "go.mongodb.org/mongo-driver/mongo/options"
+	"go.mongodb.org/mongo-driver/mongo"
+	"go.mongodb.org/mongo-driver/mongo/options"
 )
 
-var Ctx = context.TODO()
-
+// Connect establishes a MongoDB client with production-grade connection
+// pooling and verifies the connection with a ping. The caller is responsible
+// for calling client.Disconnect when the application shuts down.
 func Connect(uri string) (*mongo.Client, error) {
-    clientOptions := options.Client().ApplyURI(uri)
-    ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-    defer cancel()
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
 
-    client, err := mongo.Connect(ctx, clientOptions)
-    if err != nil {
-        return nil, err
-    }
+	clientOpts := options.Client().
+		ApplyURI(uri).
+		SetMaxPoolSize(50).
+		SetMinPoolSize(10).
+		SetMaxConnIdleTime(30 * time.Second).
+		SetConnectTimeout(10 * time.Second)
 
-    // Ping to verify connection
-    if err := client.Ping(ctx, nil); err != nil {
-        return nil, err
-    }
+	client, err := mongo.Connect(ctx, clientOpts)
+	if err != nil {
+		return nil, err
+	}
 
-    return client, nil
+	// Ping to verify the connection is usable.
+	if err := client.Ping(ctx, nil); err != nil {
+		_ = client.Disconnect(context.Background())
+		return nil, err
+	}
+
+	return client, nil
 }
-

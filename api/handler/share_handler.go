@@ -7,16 +7,16 @@ import (
 	"github.com/gin-gonic/gin"
 	"go.mongodb.org/mongo-driver/bson/primitive"
 
-	"razorblog-backend/internal/repository"
 	models "razorblog-backend/internal/models/share"
+	"razorblog-backend/internal/repository"
 )
 
 // ShareHandler handles HTTP requests for blog shares
 type ShareHandler struct {
-	repo *repository.ShareRepository
+	repo repository.IShareRepository
 }
 
-func NewShareHandler(repo *repository.ShareRepository) *ShareHandler {
+func NewShareHandler(repo repository.IShareRepository) *ShareHandler {
 	return &ShareHandler{repo: repo}
 }
 
@@ -78,4 +78,3 @@ func (h *ShareHandler) ListShares(c *gin.Context) {
 
 	c.JSON(http.StatusOK, shares)
 }
-
