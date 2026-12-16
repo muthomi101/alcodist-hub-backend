@@ -1,36 +1,51 @@
-# 1. Build stage
-FROM golang:1.24.3-alpine AS builder
+# syntax=docker/dockerfile:1
 
+# -----------------------------------------------------------
+# Build stage
+# -----------------------------------------------------------
+FROM golang:1.25-alpine AS builder
 
 WORKDIR /app
 
-# Install git (needed if you use go modules with private repos)
-RUN apk add --no-cache git
+# Install git (needed for go modules with private repos) and ca-certificates.
+RUN apk add --no-cache git ca-certificates tzdata
 
-# Copy go.mod and go.sum first to leverage caching
+# Copy go.mod and go.sum first to leverage Docker layer caching.
 COPY go.mod go.sum ./
 RUN go mod download
 
-# Copy the rest of the code
+# Copy the rest of the code.
 COPY . .
 
-# Build the binary
-RUN go build -o razorblog ./cmd/main.go
+# Build a static, stripped binary (no CGO, smaller attack surface).
+RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -ldflags="-s -w" -o razorblog ./cmd/main.go
 
-# 2. Final stage
-FROM alpine:3.18
+# -----------------------------------------------------------
+# Final stage
+# -----------------------------------------------------------
+FROM alpine:3.19
 
 WORKDIR /app
 
-# Optional: add CA certs if you make HTTPS requests
-RUN apk add --no-cache ca-certificates
+# Runtime dependencies: ca-certificates for TLS, tzdata for time zones.
+RUN apk add --no-cache ca-certificates tzdata
 
-# Copy the binary from builder
+# Create a non-root user for least-privilege execution.
+RUN addgroup -S appgroup && adduser -S appuser -G appgroup
+
+# Copy the binary from builder.
 COPY --from=builder /app/razorblog .
 
-# Expose port (match your Gin server)
+# Own the app dir by the non-root user.
+RUN chown -R appuser:appgroup /app
+USER appuser
+
+# Expose port (match the Gin server).
 EXPOSE 8080
 
-# Run the binary
-CMD ["./razorblog"]
+# Health check: the /health endpoint reports server + MongoDB status.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+  CMD wget -qO- http://localhost:8080/health || exit 1
 
+# Run the binary as non-root.
+CMD ["./razorblog"]
