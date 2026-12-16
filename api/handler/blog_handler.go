@@ -14,25 +14,25 @@ import (
 
 // BlogHandler now uses interfaces instead of concrete structs
 type BlogHandler struct {
-    repo       repository.IBlogRepository   // Swapped
-    authorRepo repository.IAuthorRepository // Swapped
+	repo       repository.IBlogRepository   // Swapped
+	authorRepo repository.IAuthorRepository // Swapped
 }
 
 // NewBlogHandler now accepts interfaces
 func NewBlogHandler(repo repository.IBlogRepository, authorRepo repository.IAuthorRepository) *BlogHandler {
-    return &BlogHandler{
-        repo:       repo,
-        authorRepo: authorRepo,
-    }
+	return &BlogHandler{
+		repo:       repo,
+		authorRepo: authorRepo,
+	}
 }
 
 // CreateBlogRequest defines the payload for creating a blog post.
 type CreateBlogRequest struct {
-	Title     string `json:"title" binding:"required" example:"My First Blog"`
-	Content   string `json:"content" binding:"required" example:"Blog content goes here..."`
-	ImageURL  string `json:"image_url" example:"https://example.com/image.jpg"`
-	Category  string `json:"category" example:"technology"`
-	Type      string `json:"type" example:"blog"`
+	Title    string `json:"title" binding:"required" example:"My First Blog"`
+	Content  string `json:"content" binding:"required" example:"Blog content goes here..."`
+	ImageURL string `json:"image_url" example:"https://example.com/image.jpg"`
+	Category string `json:"category" example:"technology"`
+	Type     string `json:"type" example:"blog"`
 }
 
 // CreateBlog godoc
@@ -50,51 +50,59 @@ type CreateBlogRequest struct {
 // @Security ApiKeyAuth
 // @Router /blogs [post]
 func (h *BlogHandler) CreateBlog(c *gin.Context) {
-    var b blog.Blog
-    if err := c.ShouldBindJSON(&b); err != nil {
-        c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
-        return
-    }
+	var b blog.Blog
+	if err := c.ShouldBindJSON(&b); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
 
-    // 1. Get Author ID from Middleware
-    authorID, exists := c.Get("author_id")
-    if !exists {
-        c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
-        return
-    }
+	// 1. Get Author ID from Middleware
+	authorID, exists := c.Get("author_id")
+	if !exists {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
+		return
+	}
 
-    objID, err := primitive.ObjectIDFromHex(authorID.(string))
-    if err != nil {
-        c.JSON(http.StatusUnauthorized, gin.H{"error": "invalid author ID"})
-        return
-    }
-    b.AuthorID = objID
+	objID, err := primitive.ObjectIDFromHex(authorID.(string))
+	if err != nil {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "invalid author ID"})
+		return
+	}
+	b.AuthorID = objID
 
-    // 2. DEFENSIVE CHECK: RBAC vs Content Type
-    // If attempting to post a TDD or Case Study, verify the role
-    if b.Type == blog.TypeTDD || b.Type == blog.TypeCaseStudy {
-        author, err := h.authorRepo.GetAuthorByID(objID)
-        if err != nil || author == nil {
-            c.JSON(http.StatusUnauthorized, gin.H{"error": "author not found"})
-            return
-        }
+	// 2. Normalize + validate document type
+	// Frontend sends "case study" (with space); canonical backend value is "case_study".
+	b.Type = blog.NormalizeType(b.Type)
+	if !b.Type.IsValid() {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid type: must be one of blog, tdd, case_study"})
+		return
+	}
 
-        if author.Role != "founder" {
-            c.JSON(http.StatusForbidden, gin.H{
-                "error": "unauthorized: guests can only publish standard blogs",
-            })
-            return
-        }
-    }
+	// 3. DEFENSIVE CHECK: RBAC vs Content Type
+	// If attempting to post a TDD or Case Study, verify the role
+	if b.Type == blog.TypeTDD || b.Type == blog.TypeCaseStudy {
+		author, err := h.authorRepo.GetAuthorByID(objID)
+		if err != nil || author == nil {
+			c.JSON(http.StatusUnauthorized, gin.H{"error": "author not found"})
+			return
+		}
 
-    // 3. Save to Repository
-    created, err := h.repo.Create(context.Background(), &b)
-    if err != nil {
-        c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
-        return
-    }
+		if author.Role != "founder" {
+			c.JSON(http.StatusForbidden, gin.H{
+				"error": "unauthorized: guests can only publish standard blogs",
+			})
+			return
+		}
+	}
 
-    c.JSON(http.StatusCreated, created)
+	// 3. Save to Repository
+	created, err := h.repo.Create(context.Background(), &b)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusCreated, created)
 }
 
 // GetBlog godoc
@@ -137,11 +145,11 @@ func (h *BlogHandler) GetBlog(c *gin.Context) {
 
 // UpdateBlogRequest defines the payload for updating a blog post.
 type UpdateBlogRequest struct {
-	Title     string `json:"title" example:"My First Blog"`
-	Content   string `json:"content" example:"Updated content..."`
-	ImageURL  string `json:"image_url" example:"https://example.com/image.jpg"`
-	Category  string `json:"category" example:"technology"`
-	Type      string `json:"type" example:"blog"`
+	Title    string `json:"title" example:"My First Blog"`
+	Content  string `json:"content" example:"Updated content..."`
+	ImageURL string `json:"image_url" example:"https://example.com/image.jpg"`
+	Category string `json:"category" example:"technology"`
+	Type     string `json:"type" example:"blog"`
 }
 
 // UpdateBlog godoc
@@ -158,38 +166,67 @@ type UpdateBlogRequest struct {
 // @Security ApiKeyAuth
 // @Router /blogs/{id} [put]
 func (h *BlogHandler) UpdateBlog(c *gin.Context) {
-    id := c.Param("id")
-    objID, err := primitive.ObjectIDFromHex(id)
-    if err != nil {
-        c.JSON(http.StatusBadRequest, gin.H{"error": "invalid blog ID"})
-        return
-    }
+	id := c.Param("id")
+	objID, err := primitive.ObjectIDFromHex(id)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid blog ID"})
+		return
+	}
 
-    var b blog.Blog
-    if err := c.ShouldBindJSON(&b); err != nil {
-        c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
-        return
-    }
+	var b blog.Blog
+	if err := c.ShouldBindJSON(&b); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
 
-    // Surgical Update: Include the new 'type' field
-    update := map[string]interface{}{
-        "title":     b.Title,
-        "content":   b.Content,
-        "image_url": b.ImageURL,
-        "category":  b.Category,
-        "type":      b.Type, // Added this
-    }
+	// Surgical Update: Include the new 'type' field
+	update := map[string]interface{}{
+		"title":     b.Title,
+		"content":   b.Content,
+		"image_url": b.ImageURL,
+		"category":  b.Category,
+	}
 
-    // Optional: You can add the same RBAC check here if you want to prevent
-    // guests from "upgrading" an existing blog to a TDD.
-    
-    updated, err := h.repo.Update(context.Background(), objID, update)
-    if err != nil {
-        c.JSON(http.StatusNotFound, gin.H{"error": "blog not found"})
-        return
-    }
+	// Normalize + validate document type
+	normType := blog.NormalizeType(b.Type)
+	if !normType.IsValid() {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid type: must be one of blog, tdd, case_study"})
+		return
+	}
 
-    c.JSON(http.StatusOK, updated)
+	// RBAC: guests cannot upgrade an existing blog to TDD or case_study
+	if normType == blog.TypeTDD || normType == blog.TypeCaseStudy {
+		authorID, exists := c.Get("author_id")
+		if !exists {
+			c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
+			return
+		}
+		authorObjID, err := primitive.ObjectIDFromHex(authorID.(string))
+		if err != nil {
+			c.JSON(http.StatusUnauthorized, gin.H{"error": "invalid author ID"})
+			return
+		}
+		author, err := h.authorRepo.GetAuthorByID(authorObjID)
+		if err != nil || author == nil {
+			c.JSON(http.StatusUnauthorized, gin.H{"error": "author not found"})
+			return
+		}
+		if author.Role != "founder" {
+			c.JSON(http.StatusForbidden, gin.H{
+				"error": "unauthorized: guests cannot upgrade blogs to TDD or case study",
+			})
+			return
+		}
+	}
+
+	update["type"] = normType
+	updated, err := h.repo.Update(context.Background(), objID, update)
+	if err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "blog not found"})
+		return
+	}
+
+	c.JSON(http.StatusOK, updated)
 }
 
 // DeleteBlog godoc
@@ -379,5 +416,3 @@ func (h *BlogHandler) GetBlogsByAuthor(c *gin.Context) {
 
 	c.JSON(http.StatusOK, result)
 }
-
-
