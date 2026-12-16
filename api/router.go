@@ -17,6 +17,12 @@ import (
 
 // RegisterRoutes sets up all routes for the backend.
 // All public route shapes are preserved so existing frontend clients are not broken.
+//
+//	@securityDefinitions.api_key
+//	@name Authorization
+//	@type apiKey
+//	@in header
+//	@description Bearer JWT token. Format: Authorization: Bearer <token>
 func RegisterRoutes(r *gin.Engine, client *mongo.Client, cfg *configs.Config) {
 	log.Println("Registering routes")
 

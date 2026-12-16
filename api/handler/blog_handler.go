@@ -26,17 +26,28 @@ func NewBlogHandler(repo repository.IBlogRepository, authorRepo repository.IAuth
     }
 }
 
+// CreateBlogRequest defines the payload for creating a blog post.
+type CreateBlogRequest struct {
+	Title     string `json:"title" binding:"required" example:"My First Blog"`
+	Content   string `json:"content" binding:"required" example:"Blog content goes here..."`
+	ImageURL  string `json:"image_url" example:"https://example.com/image.jpg"`
+	Category  string `json:"category" example:"technology"`
+	Type      string `json:"type" example:"blog"`
+}
+
 // CreateBlog godoc
 // @Summary Create a new blog
 // @Description Creates a new blog post for the logged-in author
 // @Tags Blogs
 // @Accept json
 // @Produce json
-// @Param blog body map[string]string true "Blog info (title, content, image_url, category)"
+// @Param blog body CreateBlogRequest true "Blog info (title, content, image_url, category)"
 // @Success 201 {object} blog.Blog
-// @Failure 400 {object} map[string]string
-// @Failure 401 {object} map[string]string
-// @Failure 500 {object} map[string]string
+// @Failure 400 {object} map[string]string "bad request"
+// @Failure 401 {object} map[string]string "unauthorized"
+// @Failure 403 {object} map[string]string "forbidden"
+// @Failure 500 {object} map[string]string "internal server error"
+// @Security ApiKeyAuth
 // @Router /blogs [post]
 func (h *BlogHandler) CreateBlog(c *gin.Context) {
     var b blog.Blog
@@ -93,8 +104,8 @@ func (h *BlogHandler) CreateBlog(c *gin.Context) {
 // @Produce json
 // @Param id path string true "Blog ID"
 // @Success 200 {object} blog.Blog
-// @Failure 400 {object} map[string]string
-// @Failure 404 {object} map[string]string
+// @Failure 400 {object} map[string]string "invalid blog ID"
+// @Failure 404 {object} map[string]string "blog not found"
 // @Router /blogs/{id} [get]
 func (h *BlogHandler) GetBlog(c *gin.Context) {
 	id := c.Param("id")
@@ -124,6 +135,15 @@ func (h *BlogHandler) GetBlog(c *gin.Context) {
 	})
 }
 
+// UpdateBlogRequest defines the payload for updating a blog post.
+type UpdateBlogRequest struct {
+	Title     string `json:"title" example:"My First Blog"`
+	Content   string `json:"content" example:"Updated content..."`
+	ImageURL  string `json:"image_url" example:"https://example.com/image.jpg"`
+	Category  string `json:"category" example:"technology"`
+	Type      string `json:"type" example:"blog"`
+}
+
 // UpdateBlog godoc
 // @Summary Update a blog
 // @Description Updates blog details by ID
@@ -131,10 +151,11 @@ func (h *BlogHandler) GetBlog(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param id path string true "Blog ID"
-// @Param blog body map[string]string true "Updated blog fields (title, content, image_url, category)"
+// @Param blog body UpdateBlogRequest true "Updated blog fields"
 // @Success 200 {object} blog.Blog
-// @Failure 400 {object} map[string]string
-// @Failure 404 {object} map[string]string
+// @Failure 400 {object} map[string]string "bad request or invalid blog ID"
+// @Failure 404 {object} map[string]string "blog not found"
+// @Security ApiKeyAuth
 // @Router /blogs/{id} [put]
 func (h *BlogHandler) UpdateBlog(c *gin.Context) {
     id := c.Param("id")
@@ -178,8 +199,9 @@ func (h *BlogHandler) UpdateBlog(c *gin.Context) {
 // @Produce json
 // @Param id path string true "Blog ID"
 // @Success 200 {object} map[string]string
-// @Failure 400 {object} map[string]string
-// @Failure 404 {object} map[string]string
+// @Failure 400 {object} map[string]string "invalid blog ID"
+// @Failure 404 {object} map[string]string "blog not found"
+// @Security ApiKeyAuth
 // @Router /blogs/{id} [delete]
 func (h *BlogHandler) DeleteBlog(c *gin.Context) {
 	id := c.Param("id")
@@ -202,10 +224,10 @@ func (h *BlogHandler) DeleteBlog(c *gin.Context) {
 // @Description Returns a list of blogs with pagination support
 // @Tags Blogs
 // @Produce json
-// @Param limit query int false "Limit number of blogs" default(10)
-// @Param skip query int false "Number of blogs to skip" default(0)
+// @Param limit query int false "Limit number of blogs" default(10) minimum(1) maximum(100)
+// @Param skip query int false "Number of blogs to skip" default(0) minimum(0)
 // @Success 200 {array} blog.Blog
-// @Failure 500 {object} map[string]string
+// @Failure 500 {object} map[string]string "internal server error"
 // @Router /blogs [get]
 func (h *BlogHandler) ListBlogs(c *gin.Context) {
 	limit, _ := strconv.ParseInt(c.DefaultQuery("limit", "10"), 10, 64)
@@ -243,10 +265,11 @@ func (h *BlogHandler) ListBlogs(c *gin.Context) {
 // @Produce json
 // @Param id path string true "Blog ID"
 // @Success 200 {object} map[string]string
-// @Failure 400 {object} map[string]string
-// @Failure 404 {object} map[string]string
-// @Failure 500 {object} map[string]string
-// @Security ApiKeyAuth
+// @Failure 400 {object} map[string]string "invalid blog ID"
+// @Failure 401 {object} map[string]string "unauthorized"
+// @Failure 404 {object} map[string]string "blog not found"
+// @Failure 500 {object} map[string]string "internal server error"
+// @Security BearerAuth
 // @Router /blogs/{id}/like [patch]
 func (h *BlogHandler) LikeBlog(c *gin.Context) {
 	id := c.Param("id")
@@ -282,10 +305,11 @@ func (h *BlogHandler) LikeBlog(c *gin.Context) {
 // @Produce json
 // @Param id path string true "Blog ID"
 // @Success 200 {object} map[string]string
-// @Failure 400 {object} map[string]string
-// @Failure 404 {object} map[string]string
-// @Failure 500 {object} map[string]string
-// @Security ApiKeyAuth
+// @Failure 400 {object} map[string]string "invalid blog ID"
+// @Failure 401 {object} map[string]string "unauthorized"
+// @Failure 404 {object} map[string]string "blog not found"
+// @Failure 500 {object} map[string]string "internal server error"
+// @Security BearerAuth
 // @Router /blogs/{id}/unlike [patch]
 func (h *BlogHandler) UnlikeBlog(c *gin.Context) {
 	id := c.Param("id")
@@ -321,7 +345,8 @@ func (h *BlogHandler) UnlikeBlog(c *gin.Context) {
 // @Produce json
 // @Param author_id path string true "Author ID"
 // @Success 200 {array} blog.Blog
-// @Failure 400 {object} map[string]string
+// @Failure 400 {object} map[string]string "invalid author ID"
+// @Failure 500 {object} map[string]string "internal server error"
 // @Router /blogs/author/{author_id} [get]
 func (h *BlogHandler) GetBlogsByAuthor(c *gin.Context) {
 	authorParam := c.Param("author_id")

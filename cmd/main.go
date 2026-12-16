@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"log/slog"
 	"net/http"
 	"os"
@@ -15,8 +16,9 @@ import (
 
 	"github.com/gin-contrib/cors"
 	"github.com/gin-gonic/gin"
-	swaggerFiles "github.com/swaggo/files"
-	ginSwagger "github.com/swaggo/gin-swagger"
+	"github.com/swaggo/swag"
+	scalar "github.com/watchakorn-18k/scalar-go"
+	scalargin "github.com/watchakorn-18k/scalar-go/middleware/gin"
 	_ "razorblog-backend/swagger"
 )
 
@@ -63,8 +65,64 @@ func main() {
 	// Register API routes.
 	api.RegisterRoutes(r, client, cfg)
 
-	// Swagger UI
-	r.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))
+	// OpenAPI spec (machine-readable) — served as raw JSON for clients/tooling.
+	r.GET("/openapi.json", func(c *gin.Context) {
+		doc, err := swag.ReadDoc()
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "documentation unavailable"})
+			return
+		}
+
+		// Inject security definitions for authenticated endpoints.
+		var spec map[string]interface{}
+		if err := json.Unmarshal([]byte(doc), &spec); err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "documentation unavailable"})
+			return
+		}
+		spec["securityDefinitions"] = map[string]interface{}{
+			"ApiKeyAuth": map[string]interface{}{
+				"type":        "apiKey",
+				"name":        "Authorization",
+				"in":          "header",
+				"description": "Bearer JWT token. Format: Authorization: Bearer <token>",
+			},
+		}
+		protected := []string{
+			"/authors/{id}",
+			"/blogs",
+			"/blogs/{id}",
+			"/blogs/{id}/like",
+			"/blogs/{id}/unlike",
+		}
+		for _, p := range protected {
+			if pathItem, ok := spec["paths"].(map[string]interface{})[p].(map[string]interface{}); ok {
+				for method, op := range pathItem {
+					if method == "parameters" {
+						continue
+					}
+					if opMap, ok := op.(map[string]interface{}); ok {
+						opMap["security"] = []map[string]interface{}{
+							{"ApiKeyAuth": []interface{}{}},
+						}
+					}
+				}
+			}
+		}
+		out, err := json.Marshal(spec)
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "documentation unavailable"})
+			return
+		}
+		c.Data(http.StatusOK, "application/json", out)
+	})
+
+	// Scalar UI (human-facing interactive docs) — points at /openapi.json.
+	r.GET("/docs", scalargin.Handler(&scalar.Options{
+		SpecURL: "/openapi.json",
+		CustomOptions: scalar.CustomOptions{
+			PageTitle: "RazorBlog API Documentation",
+		},
+	}))
 
 	// HTTP server with production timeouts.
 	srv := &http.Server{

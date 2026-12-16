@@ -21,16 +21,23 @@ func NewCommentHandler(repo repository.ICommentRepository) *CommentHandler {
 	return &CommentHandler{repo: repo}
 }
 
+// CreateCommentRequest defines the payload for creating a comment.
+type CreateCommentRequest struct {
+	BlogID   string `json:"blog_id" binding:"required" example:"507f1f77bcf86cd799439011"`
+	Username string `json:"username" binding:"required" example:"john_doe"`
+	Content  string `json:"content" binding:"required" example:"Great post!"`
+}
+
 // CreateComment godoc
 // @Summary Create a new comment
 // @Description Adds a comment to a blog post
 // @Tags Comments
 // @Accept json
 // @Produce json
-// @Param comment body map[string]string true "Comment info (blog_id, username, content)"
+// @Param comment body CreateCommentRequest true "Comment info (blog_id, username, content)"
 // @Success 201 {object} models.Comment
-// @Failure 400 {object} map[string]string
-// @Failure 500 {object} map[string]string
+// @Failure 400 {object} map[string]string "bad request"
+// @Failure 500 {object} map[string]string "internal server error"
 // @Router /comments [post]
 func (h *CommentHandler) CreateComment(c *gin.Context) {
 	var cmt models.Comment
@@ -59,12 +66,12 @@ func (h *CommentHandler) CreateComment(c *gin.Context) {
 // @Tags Comments
 // @Produce json
 // @Param blog_id path string true "Blog ID"
-// @Param limit query int false "Limit number of comments" default(10)
-// @Param skip query int false "Number of comments to skip" default(0)
+// @Param limit query int false "Limit number of comments" default(10) minimum(1) maximum(100)
+// @Param skip query int false "Number of comments to skip" default(0) minimum(0)
 // @Success 200 {array} models.Comment
-// @Failure 400 {object} map[string]string
-// @Failure 500 {object} map[string]string
-// @Router /blogs/{blog_id}/comments [get]
+// @Failure 400 {object} map[string]string "invalid blog ID"
+// @Failure 500 {object} map[string]string "internal server error"
+// @Router /comments/{blog_id} [get]
 func (h *CommentHandler) ListComments(c *gin.Context) {
 	blogIDStr := c.Param("blog_id")
 	blogID, err := primitive.ObjectIDFromHex(blogIDStr)
@@ -85,6 +92,11 @@ func (h *CommentHandler) ListComments(c *gin.Context) {
 	c.JSON(http.StatusOK, comments)
 }
 
+// LikeCommentRequest defines the payload for liking a comment.
+type LikeCommentRequest struct {
+	Username string `json:"username" binding:"required" example:"john_doe"`
+}
+
 // LikeComment godoc
 // @Summary Like a comment
 // @Description Adds a like from a user to a specific comment
@@ -92,9 +104,9 @@ func (h *CommentHandler) ListComments(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param id path string true "Comment ID"
-// @Param body body map[string]string true "Username liking the comment"
+// @Param body body LikeCommentRequest true "Username liking the comment"
 // @Success 200 {object} models.Comment
-// @Failure 400 {object} map[string]string
+// @Failure 400 {object} map[string]string "bad request or already liked"
 // @Router /comments/{id}/like [post]
 func (h *CommentHandler) LikeComment(c *gin.Context) {
 	commentIDStr := c.Param("id")

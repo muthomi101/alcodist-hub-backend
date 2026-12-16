@@ -25,16 +25,28 @@ func NewAuthorHandler(repo repository.IAuthorRepository, jwtSecret []byte) *Auth
 	return &AuthorHandler{Repo: repo, jwtSecret: jwtSecret}
 }
 
-// RegisterAuthor godoc
-// RegisterAuthor godoc
-func (h *AuthorHandler) RegisterAuthor(c *gin.Context) {
-	var req struct {
-		Name     string `json:"name" binding:"required"`
-		Email    string `json:"email" binding:"required,email"`
-		Phone    string `json:"phone"`
-		Password string `json:"password" binding:"required,min=6"`
-	}
+// RegisterAuthorRequest defines the payload for registering a new author.
+type RegisterAuthorRequest struct {
+	Name     string `json:"name" binding:"required" example:"Jane Doe"`
+	Email    string `json:"email" binding:"required,email" example:"jane@example.com"`
+	Phone    string `json:"phone" example:"+1234567890"`
+	Password string `json:"password" binding:"required,min=6" example:"securePass123"`
+}
 
+// RegisterAuthor godoc
+// @Summary Register a new author
+// @Description Creates a new author account
+// @Tags Authors
+// @Accept json
+// @Produce json
+// @Param author body RegisterAuthorRequest true "Author info (name, email, phone, password)"
+// @Success 201 {object} map[string]interface{}
+// @Failure 400 {object} map[string]string "bad request"
+// @Failure 409 {object} map[string]string "email already registered"
+// @Failure 500 {object} map[string]string "internal server error"
+// @Router /authors/register [post]
+func (h *AuthorHandler) RegisterAuthor(c *gin.Context) {
+	var req RegisterAuthorRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, map[string]string{"error": err.Error()})
 		return
@@ -74,13 +86,26 @@ func (h *AuthorHandler) RegisterAuthor(c *gin.Context) {
 	c.JSON(http.StatusCreated, map[string]interface{}{"author": created})
 }
 
+// LoginAuthorRequest defines the payload for author login.
+type LoginAuthorRequest struct {
+	Email    string `json:"email" binding:"required,email" example:"jane@example.com"`
+	Password string `json:"password" binding:"required" example:"securePass123"`
+}
+
 // LoginAuthor godoc
-// LoginAuthor godoc
+// @Summary Author login
+// @Description Logs in an author and returns JWT token
+// @Tags Authors
+// @Accept json
+// @Produce json
+// @Param credentials body LoginAuthorRequest true "Login credentials (email, password)"
+// @Success 200 {object} map[string]interface{}
+// @Failure 400 {object} map[string]string "bad request"
+// @Failure 401 {object} map[string]string "invalid credentials"
+// @Failure 500 {object} map[string]string "internal server error"
+// @Router /authors/login [post]
 func (h *AuthorHandler) LoginAuthor(c *gin.Context) {
-	var req struct {
-		Email    string `json:"email" binding:"required,email"`
-		Password string `json:"password" binding:"required"`
-	}
+	var req LoginAuthorRequest
 
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, map[string]string{"error": err.Error()})
@@ -120,6 +145,16 @@ func (h *AuthorHandler) LoginAuthor(c *gin.Context) {
 }
 
 // GetAuthor godoc
+// @Summary Get author by ID
+// @Description Private profile: returns all info
+// @Tags Authors
+// @Produce json
+// @Param id path string true "Author ID"
+// @Success 200 {object} map[string]interface{}
+// @Failure 400 {object} map[string]string "invalid id"
+// @Failure 404 {object} map[string]string "author not found"
+// @Security BearerAuth
+// @Router /authors/{id} [get]
 // Private profile: returns all info
 func (h *AuthorHandler) GetAuthor(c *gin.Context) {
 	idParam := c.Param("id")
@@ -141,7 +176,29 @@ func (h *AuthorHandler) GetAuthor(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"author": authorObj})
 }
 
+// UpdateAuthorRequest defines the payload for updating an author.
+type UpdateAuthorRequest struct {
+	Name      string `json:"name" example:"Jane Doe"`
+	Phone     string `json:"phone" example:"+1234567890"`
+	AvatarURL string `json:"avatar_url" example:"https://example.com/avatar.jpg"`
+	Bio       string `json:"bio" example:"Software engineer"`
+	Password  string `json:"password" example:"newSecurePass123"`
+}
+
 // UpdateAuthor godoc
+// @Summary Update an author
+// @Description Updates an author's info
+// @Tags Authors
+// @Accept json
+// @Produce json
+// @Param id path string true "Author ID"
+// @Param author body UpdateAuthorRequest true "Updated fields (name, phone, avatar_url, bio, password)"
+// @Success 200 {object} map[string]string
+// @Failure 400 {object} map[string]string "bad request or invalid id"
+// @Failure 404 {object} map[string]string "author not found"
+// @Failure 500 {object} map[string]string "internal server error"
+// @Security BearerAuth
+// @Router /authors/{id} [put]
 func (h *AuthorHandler) UpdateAuthor(c *gin.Context) {
 	idParam := c.Param("id")
 	objID, err := primitive.ObjectIDFromHex(idParam)
@@ -185,6 +242,16 @@ func (h *AuthorHandler) UpdateAuthor(c *gin.Context) {
 }
 
 // DeleteAuthor godoc
+// @Summary Delete an author
+// @Description Deletes an author by ID
+// @Tags Authors
+// @Produce json
+// @Param id path string true "Author ID"
+// @Success 200 {object} map[string]string
+// @Failure 400 {object} map[string]string "invalid id"
+// @Failure 500 {object} map[string]string "internal server error"
+// @Security BearerAuth
+// @Router /authors/{id} [delete]
 func (h *AuthorHandler) DeleteAuthor(c *gin.Context) {
 	idParam := c.Param("id")
 	objID, err := primitive.ObjectIDFromHex(idParam)
@@ -202,6 +269,15 @@ func (h *AuthorHandler) DeleteAuthor(c *gin.Context) {
 }
 
 // GetPublicAuthor godoc
+// @Summary Get public author profile
+// @Description Public profile: only name, bio, avatar
+// @Tags Authors
+// @Produce json
+// @Param id path string true "Author ID"
+// @Success 200 {object} map[string]interface{}
+// @Failure 400 {object} map[string]string "invalid author id"
+// @Failure 404 {object} map[string]string "author not found"
+// @Router /authors/public/{id} [get]
 // Public profile: only image, name, bio
 func (h *AuthorHandler) GetPublicAuthor(c *gin.Context) {
 	idParam := c.Param("id")
