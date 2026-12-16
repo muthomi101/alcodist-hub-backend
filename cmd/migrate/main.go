@@ -32,7 +32,9 @@ func main() {
 		log.Fatal(err)
 	}
 	defer func() {
-		_ = client.Disconnect(ctx)
+		if err := client.Disconnect(ctx); err != nil {
+			log.Printf("Failed to disconnect mongodb client: %v", err)
+		}
 	}()
 
 	db := client.Database("razorblog")
