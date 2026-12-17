@@ -1,215 +1,227 @@
 # Alcodist Hub Backend
 
-A Go backend for a personal blogging platform, built with [Gin](https://gin-gonic.com/) and MongoDB. The service provides author authentication, blog management, comments, and share tracking.
+Production-grade blog API built with Go and Gin. Author authentication, blog management, comments, and share tracking — backed by MongoDB, containerized with Docker, and guarded by a six-stage GitHub Actions CI pipeline.
 
-![Language](https://img.shields.io/badge/Language-Go_1.24+-00ADD8?style=flat-square&logo=go)
-![Framework](https://img.shields.io/badge/Framework-Gin-000000?style=flat-square&logo=gin)
-![Database](https://img.shields.io/badge/Database-MongoDB-47A248?style=flat-square&logo=mongodb)
-![CI](https://img.shields.io/badge/CI-GitHub_Actions-2088FF?style=flat-square&logo=github-actions)
-![License](https://img.shields.io/badge/License-MIT-green?style=flat-square)
+> This is my primary personal engineering project. Every decision — from fail-fast configuration validation to deny-by-default CORS and advisory-mode container scanning — was made with production operations in mind, not just "it works on my machine."
 
-## Features
+[![Go](https://img.shields.io/badge/Go-1.25-00ADD8?style=for-the-badge&logo=go)](https://go.dev/)
+[![Gin](https://img.shields.io/badge/Gin-v1.11-000000?style=for-the-badge&logo=gin)](https://gin-gonic.com/)
+[![MongoDB](https://img.shields.io/badge/MongoDB-47A248?style=for-the-badge&logo=mongodb)](https://www.mongodb.com/)
+[![CI](https://img.shields.io/badge/CI-GitHub_Actions-2088FF?style=for-the-badge&logo=github-actions)](https://github.com/muthomi101/alcodist-hub-backend/actions)
+[![License](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)](LICENSE)
 
-- Author registration, login, and JWT-protected author operations
-- Public blog browsing and protected blog creation, updates, deletion, likes, and unlikes
-- Comment creation, listing, and likes
-- Blog share recording and listing
-- MongoDB persistence
-- Swagger UI and generated OpenAPI specifications
-- Docker and Docker Compose support
+---
 
-## Technology
+## What this solves
 
-- Go 1.24.2 (module version)
-- Gin 1.11
-- MongoDB Go Driver
-- JWT (`golang-jwt/jwt`)
-- Swagger (`swaggo`)
-- GitHub Actions
+A blog API is CRUD until it isn't. The real work is the operational surface: secrets management, CORS policy, graceful degradation, configuration drift, and supply-chain visibility. This backend treats those as first-class concerns:
 
-## Repository structure
+| Concern | Approach |
+|---|---|
+| **Configuration** | 12-factor environment variables, validated at startup. The service refuses to boot with a missing `JWT_SECRET` or `MONGO_URI` — no silent degradation in production. |
+| **CORS** | Deny-by-default. `ALLOWED_ORIGINS` empty means no cross-origin access. The middleware is only registered when origins are configured, avoiding a known `gin-contrib/cors` panic on empty allow lists. |
+| **Secrets** | Nothing hardcoded. CI writes `.env` at runtime from GitHub secrets; local dev uses `.env-example`. Secrets never enter version control. |
+| **Startup safety** | Fail-fast config validation (`configs.LoadConfig`) before any route or database connection is established. |
+| **Shutdown safety** | HTTP server honors `SIGINT`/`SIGTERM` with a 15-second grace period so in-flight requests complete. |
+| **Supply chain** | Multi-stage Docker build (`golang:1.25-alpine` → `alpine:3.19`), non-root user, `CGO_ENABLED=0`, stripped binary. Trivy scans the built image in advisory mode on every push. |
+| **Documentation drift** | CI regenerates the OpenAPI spec with `swag` and fails if it drifted — the spec stays honest to the code. |
 
-```text
-.
-├── api/
-│   ├── handler/       # HTTP handlers and handler tests
-│   ├── middleware/    # Authentication middleware
-│   └── router.go      # Route registration
-├── cmd/
-│   └── main.go        # Application entry point
-├── configs/           # Environment configuration
-├── internal/
-│   ├── database/      # MongoDB connection
-│   ├── models/        # Author, blog, comment, and share models
-│   └── repository/    # Data access implementations and interfaces
-├── migrations/        # Database migration scripts
-├── swagger/           # Generated Swagger/OpenAPI assets
-├── .github/workflows/ # CI workflow
-├── .air.toml          # Air live-reload configuration
-├── .env-example       # Environment variable example
-├── Dockerfile
-├── docker-compose.yml
-└── go.mod
-```
+---
 
-## Requirements
+## Senior engineering decisions
 
-- Go 1.24 or newer
-- MongoDB, either local or hosted (for example, MongoDB Atlas)
-- Docker and Docker Compose (optional)
-- [Air](https://github.com/air-verse/air) (optional, for live reload)
+These are the calls I made, and why:
 
-## Configuration
+1. **Fail-fast config, not defensive defaults.**  
+   `JWT_SECRET` and `MONGO_URI` are required at startup. A missing secret is a deployment error, not a runtime surprise. `log.Fatal` here is a feature: the container never starts in an insecure or misconfigured state.
 
-Copy the included example file and edit the values:
+2. **CORS deny-by-default, and only when needed.**  
+   `gin-contrib/cors` panics when `AllowOrigins` is empty (`Validate(): "conflict settings: all origins disabled"`). Rather than swallow that or default to `*`, I only register the middleware when `ALLOWED_ORIGINS` is non-empty. Same-origin requests (e.g. `/health` from localhost) still work; cross-origin is denied by the browser. Secure by default, explicit by opt-in.
 
-```bash
-cp .env-example .env
-```
+3. **Advisory security scanning, never a build blocker.**  
+   Trivy runs in `exit-code: 0` with `ignore-unfixed` so vulnerability reports surface in CI without blocking merges on legacy base-image issues. Critical/High findings are still visible for triage.
 
-The application reads these environment variables:
+4. **Documentation as a gate, not an afterthought.**  
+   CI runs `swag init` and fails on drift. If you change a route handler and forget to regenerate `swagger/`, the pipeline catches it before the spec lies to consumers.
 
-| Variable | Purpose | Required |
-|---|---|---|
-| `PORT` | HTTP server port; default `8080` | No |
-| `MONGO_URI` | MongoDB connection URI | Yes |
-| `MONGO_DB_NAME` | MongoDB database name; default `razorblog` | No |
-| `JWT_SECRET` | Secret used to sign and verify JWT tokens | Yes |
-| `ALLOWED_ORIGINS` | Comma-separated list of frontend origins allowed by CORS (production) | Yes* |
-| `FOUNDER_EMAIL` | Email of the author to assign the `founder` role during migration | No |
-| `READ_TIMEOUT` | HTTP read timeout; default `10s` | No |
-| `WRITE_TIMEOUT` | HTTP write timeout; default `10s` | No |
-| `HEADER_TIMEOUT` | HTTP header read timeout; default `10s` | No |
-| `IDLE_TIMEOUT` | HTTP idle timeout; default `120s` | No |
+5. **Minimal production image.**  
+   Multi-stage build compiles a statically-linked, stripped binary (`-ldflags="-s -w"`, `CGO_ENABLED=0`) and copies it into `alpine:3.19` as a non-root user. Smaller attack surface, smaller image, no build tools in runtime.
 
-\* `ALLOWED_ORIGINS` is required in production. When unset, cross-origin requests are denied by default. Set it to your frontend's production domain(s), for example:
+---
 
-```dotenv
-ALLOWED_ORIGINS=https://your-frontend.vercel.app,https://app.example.com
-```
+## Getting started
 
-For example:
-
-```dotenv
-JWT_SECRET=replace-with-a-long-random-secret-at-least-32-chars
-MONGO_URI=mongodb://localhost:27017
-PORT=8080
-ALLOWED_ORIGINS=http://localhost:5173
-```
-
-The application connects to the `razorblog` MongoDB database. The sample values in `.env-example` are placeholders. Keep real credentials out of version control.
-
-## Run locally
+### Local development
 
 ```bash
 git clone https://github.com/muthomi101/alcodist-hub-backend.git
 cd alcodist-hub-backend
 cp .env-example .env
-# Edit .env with your MongoDB URI, JWT secret, and port.
+# Edit .env: set MONGO_URI, JWT_SECRET (>=32 chars), PORT
 go mod download
 go run cmd/main.go
 ```
 
-For live reload, run:
+The server listens on `PORT` (default `8080`). OpenAPI spec at `http://localhost:8080/openapi.json`; Scalar docs UI at `http://localhost:8080/docs`.
+
+For live reload during development:
 
 ```bash
-air
+air   # requires .air.toml (present) and the `air` binary
 ```
 
-The server registers Swagger UI at `http://localhost:8080/swagger/index.html` when `PORT=8080`.
-
-## Run with Docker Compose
-
-Configure `.env`, then run:
+### Docker Compose (recommended local parity)
 
 ```bash
+cp .env-example .env   # set JWT_SECRET, MONGO_URI, etc.
 docker compose up --build
-```
-
-Compose builds the backend from the root `Dockerfile`, loads `.env`, maps host port `8080` to container port `8080`, and uses the `unless-stopped` restart policy. Stop it with:
-
-```bash
 docker compose down
 ```
 
-## API routes
+The Compose file builds from the root `Dockerfile`, loads `.env` via `env_file`, maps host `8080` → container `8080`, and runs the backend as a non-root user. MongoDB persists data in a named volume.
 
-Routes marked **JWT** are registered behind the authentication middleware and expect a bearer token in the `Authorization` header.
+---
+
+## Configuration
+
+Copy `.env-example` to `.env` and set the values below. Real credentials never go in git (`.env` is gitignored).
+
+| Variable | Purpose | Required | Default |
+|---|---|---|---|
+| `PORT` | HTTP server port | No | `8080` |
+| `APP_ENV` | `development` \| `production` | No | `development` |
+| `MONGO_URI` | MongoDB connection string | **Yes** | — |
+| `MONGO_DB_NAME` | Database name | No | `razorblog` |
+| `JWT_SECRET` | Sign/verify JWT tokens (≥32 chars) | **Yes** | — |
+| `ALLOWED_ORIGINS` | Comma-separated CORS origins | No\* | (empty = deny all) |
+| `FOUNDER_EMAIL` | Email assigned `founder` role in migration | No | — |
+| `READ_TIMEOUT` | HTTP read timeout | No | `10s` |
+| `WRITE_TIMEOUT` | HTTP write timeout | No | `10s` |
+| `HEADER_TIMEOUT` | HTTP header read timeout | No | `10s` |
+| `IDLE_TIMEOUT` | HTTP keep-alive idle timeout | No | `120s` |
+
+\* Required in production. When unset, cross-origin requests are denied. Example: `ALLOWED_ORIGINS=https://your-frontend.vercel.app`.
+
+Generate a strong JWT secret:
+
+```bash
+openssl rand -base64 48
+```
+
+---
+
+## API routes
 
 | Method | Route | Access | Purpose |
 |---|---|---|---|
-| `GET` | `/` | Public | Welcome response |
-| `GET` | `/health` | Public | Server and MongoDB health check |
-| `POST` | `/authors/register` | Public | Register an author |
-| `POST` | `/authors/login` | Public | Log in an author |
-| `GET` | `/authors/public/:id` | Public | Get public author information |
-| `GET` | `/authors/:id` | JWT | Get an author |
-| `PUT` | `/authors/:id` | JWT | Update an author |
-| `DELETE` | `/authors/:id` | JWT | Delete an author |
+| `GET` | `/` | Public | Welcome |
+| `GET` | `/health` | Public | Server + MongoDB health |
+| `GET` | `/openapi.json` | Public | OpenAPI 2.0 spec |
+| `GET` | `/docs` | Public | Scalar docs UI |
+| `POST` | `/authors/register` | Public | Register author |
+| `POST` | `/authors/login` | Public | Authenticate |
+| `GET` | `/authors/public/:id` | Public | Public author profile |
+| `GET` | `/authors/:id` | JWT | Get author |
+| `PUT` | `/authors/:id` | JWT | Update author |
+| `DELETE` | `/authors/:id` | JWT | Delete author |
 | `GET` | `/blogs` | Public | List blogs |
-| `GET` | `/blogs/author/:author_id` | Public | List blogs by author |
-| `GET` | `/blogs/:id` | Public | Get a blog |
-| `POST` | `/blogs` | JWT | Create a blog |
-| `PUT` | `/blogs/:id` | JWT | Update a blog |
-| `DELETE` | `/blogs/:id` | JWT | Delete a blog |
-| `PATCH` | `/blogs/:id/like` | JWT | Like a blog |
-| `PATCH` | `/blogs/:id/unlike` | JWT | Unlike a blog |
-| `POST` | `/comments` | Public | Create a comment |
-| `GET` | `/comments/:blog_id` | Public | List comments for a blog |
-| `POST` | `/comments/:id/like` | Public | Like a comment |
-| `POST` | `/shares` | Public | Record a blog share |
-| `GET` | `/shares/:blog_id` | Public | List shares for a blog |
+| `GET` | `/blogs/author/:author_id` | Public | Blogs by author |
+| `GET` | `/blogs/:id` | Public | Get blog |
+| `POST` | `/blogs` | JWT | Create blog |
+| `PUT` | `/blogs/:id` | JWT | Update blog |
+| `DELETE` | `/blogs/:id` | JWT | Delete blog |
+| `PATCH` | `/blogs/:id/like` | JWT | Like blog |
+| `PATCH` | `/blogs/:id/unlike` | JWT | Unlike blog |
+| `POST` | `/comments` | Public | Create comment |
+| `GET` | `/comments/:blog_id` | Public | List comments |
+| `POST` | `/comments/:id/like` | Public | Like comment |
+| `POST` | `/shares` | Public | Record share |
+| `GET` | `/shares/:blog_id` | Public | List shares |
 
-The health endpoint returns server status and MongoDB status; it retries the database ping before responding.
+Routes marked **JWT** require `Authorization: Bearer <token>`. `/health` retries the MongoDB ping before responding, so load balancers can rely on it for readiness checks.
 
-## Tests and CI
+---
 
-Run the handler tests with:
+## CI pipeline
 
-```bash
-go test -v ./api/handler/...
-```
+`.github/workflows/ci.yml` runs on every push and pull request to `main`. Six jobs:
 
-The GitHub Actions workflow in `.github/workflows/test.yml` runs on pushes and pull requests. It sets up Go 1.24, runs `go mod tidy`, then runs the handler tests.
+| Job | What it does |
+|---|---|
+| `lint` | `golangci-lint run ./...` |
+| `build-and-test` | `go mod tidy` drift check → `go build` → `go vet` → `go test` |
+| `docs-validation` | Regenerate OpenAPI spec with `swag`, fail on drift; validate spec structure |
+| `docker-build` | Build the backend image with Buildx + GitHub Actions cache |
+| `compose-integration` | `docker compose up -d --build`; verify `/health` (200), `/openapi.json` (200); tear down `if: always()` |
+| `security-scan` | Trivy image scan (advisory: `exit-code: 0`, `ignore-unfixed`, `CRITICAL/HIGH`) |
 
-## API documentation
+**Required GitHub secrets** (repo → Settings → Secrets and variables → Actions):
 
-Swagger UI is served by the application at:
+- `JWT_SECRET` — required for `compose-integration` (the backend won't boot without it).
+- `MONGO_URI` — optional; defaults to `mongodb://mongodb:27017` for Compose networking.
 
-```text
-http://localhost:8080/swagger/index.html
-```
+Locally verified before every commit: `go build ./...` and `go vet ./...`.
 
-Generated Swagger assets are in `swagger/`.
+---
 
-## CORS and security
+## Database migrations
 
-The server no longer allows all origins by default. Cross-origin requests are
-restricted to the origins listed in `ALLOWED_ORIGINS`. Configure this before
-deploying to production; otherwise the frontend will be blocked from calling
-the API.
-
-`JWT_SECRET` is required at startup and the service refuses to start without
-it, preventing accidental deployment with a weak or missing secret.
-
-## Migrations
-
-One-time data migrations run via:
+One-time migrations run via:
 
 ```bash
 go run ./cmd/migrate
 ```
 
-This backfills missing author roles (`guest`), assigns the `founder` role to
-the email in `FOUNDER_EMAIL`, backfills missing blog types (`blog`), and
-backfills missing author bios.
+Backfills missing author roles (`guest`), assigns `founder` to `FOUNDER_EMAIL`, backfills missing blog types (`blog`), and backfills missing author bios. Idempotent and safe to re-run.
 
-## Graceful shutdown
+---
 
-The HTTP server honors `SIGINT`/`SIGTERM` and shuts down with a 15-second
-grace period, allowing in-flight requests to complete before the process exits.
+## Project structure
 
+```text
+.
+├── .github/workflows/     # CI pipeline (ci.yml)
+├── .air.toml              # Live-reload config (dev only)
+├── .dockerignore
+├── .env-example           # Copy to .env; never commit real .env
+├── Dockerfile             # Multi-stage: build (1.25-alpine) → runtime (alpine, non-root)
+├── docker-compose.yml     # Backend + MongoDB, env_file-driven
+├── go.mod / go.sum
+├── LICENSE
+├── README.md
+├── api/                   # Handlers, middleware, router, handler tests
+├── cmd/                   # main.go, migrate
+├── configs/               # LoadConfig — fail-fast env validation
+├── internal/              # database, models, repository
+├── migrations/            # Migration scripts
+├── scripts/               # Setup scripts (gitignored)
+└── swagger/               # Generated OpenAPI 2.0 assets (drift-checked in CI)
+```
+
+---
+
+## Production readiness checklist
+
+- [x] Fail-fast config validation on startup
+- [x] CORS deny-by-default
+- [x] Required secrets never hardcoded
+- [x] Non-root container user
+- [x] Stripped, statically-linked binary
+- [x] Graceful shutdown (15s)
+- [x] Health endpoint with DB ping
+- [x] HTTP timeouts configured
+- [x] Structured logging (`slog`)
+- [x] OpenAPI drift protection in CI
+- [x] Container vulnerability scanning (advisory)
+- [x] Migrations idempotent
+- [x] `.env` gitignored
+
+---
 
 ## License
 
-This project is licensed under the MIT License. See [LICENSE](LICENSE) for the full text.
+MIT. See [LICENSE](LICENSE).
+
+---
+
+_Built and maintained as a demonstration of senior-level Go backend engineering: explicit over implicit, secure by default, and observable in production._
