@@ -2,13 +2,25 @@
 
 Production-grade blog API built with Go and Gin. Author authentication, blog management, comments, and share tracking — backed by MongoDB, containerized with Docker, and guarded by a six-stage GitHub Actions CI pipeline.
 
-> This is my primary personal engineering project. Every decision — from fail-fast configuration validation to deny-by-default CORS and advisory-mode container scanning — was made with production operations in mind, not just "it works on my machine."
+**Live site:** https://alcodist-hub.vercel.app/ (frontend) · **API docs:** `https://alcodist-hub.vercel.app/openapi.json`
+
+> This is my primary personal engineering project. It began as a community blogging platform; when the other contributors moved on, I converted it into my personal blogging site and rebuilt the backend with production operations in mind — fail-fast configuration validation, deny-by-default CORS, graceful shutdown, OpenAPI drift protection, and advisory-mode container scanning. Every decision was made to run in production, not just "work on my machine."
 
 [![Go](https://img.shields.io/badge/Go-1.25-00ADD8?style=for-the-badge&logo=go)](https://go.dev/)
 [![Gin](https://img.shields.io/badge/Gin-v1.11-000000?style=for-the-badge&logo=gin)](https://gin-gonic.com/)
 [![MongoDB](https://img.shields.io/badge/MongoDB-47A248?style=for-the-badge&logo=mongodb)](https://www.mongodb.com/)
 [![CI](https://img.shields.io/badge/CI-GitHub_Actions-2088FF?style=for-the-badge&logo=github-actions)](https://github.com/muthomi101/alcodist-hub-backend/actions)
 [![License](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)](LICENSE)
+
+---
+
+## Origin story
+
+Alcodist Hub started as a community blogging site with multiple authors. When the other bloggers left, I took ownership of the codebase and converted it into my personal publishing platform. That transition shaped the architecture:
+
+- **Multi-tenant → single-tenant.** Routes and migrations still support multiple authors (`/authors/:id`, `FOUNDER_EMAIL` role assignment), but the site now serves one writer.
+- **Blogs + technical writing.** Content spans blog posts and TDD (test-driven development) notes — the API serves both public browsing and protected author operations.
+- **Production-grade rewrite.** Rather than patch the legacy code, I rebuilt the backend with explicit config validation, secure-by-default CORS, and a CI pipeline that treats documentation and container images as first-class concerns.
 
 ---
 
@@ -46,6 +58,37 @@ These are the calls I made, and why:
 
 5. **Minimal production image.**  
    Multi-stage build compiles a statically-linked, stripped binary (`-ldflags="-s -w"`, `CGO_ENABLED=0`) and copies it into `alpine:3.19` as a non-root user. Smaller attack surface, smaller image, no build tools in runtime.
+
+6. **TDD on handler logic.**  
+   Handler tests live in `api/handler/` and are written test-first where behavior is well-understood (registration role-guarding, update authorization, like/unlike toggling). CI runs `go test -v ./...` on every push, so tests are a gate, not an aspiration.
+
+---
+
+## Trade-offs & known limitations
+
+Honest about where this project is and isn't production-complete:
+
+| Area | Status | Notes |
+|---|---|---|
+| **Observability** | Partial | Structured logging via `slog`; `/health` endpoint. No distributed tracing or Prometheus metrics yet. |
+| **Rate limiting** | Not implemented | No per-IP or per-token rate limiting on public routes. On the roadmap before higher traffic. |
+| **Vulnerability blocking** | Advisory only | Trivy reports Critical/High findings but does not fail the build (`exit-code: 0`). Findings require manual triage. |
+| **Dependency updates** | Manual | `go mod tidy` runs in CI to catch drift, but there is no automated Dependabot-style bump schedule yet. |
+| **Secrets rotation** | Manual | `JWT_SECRET` is required at startup; rotation requires redeploy with a new secret value. |
+| **Database backups** | Not automated | MongoDB data persists in a Compose volume locally; production backup/restore procedure is not yet scripted. |
+
+These are known, documented gaps — not hidden surprises. A production deployment would address observability and rate limiting before serving real traffic.
+
+---
+
+## Live site
+
+- **Frontend:** https://alcodist-hub.vercel.app/
+- **API:** Served by this backend
+- **OpenAPI spec:** `https://alcodist-hub.vercel.app/openapi.json`
+- **Scalar docs UI:** `https://alcodist-hub.vercel.app/docs`
+
+The live site runs this exact backend code, containerized and deployed from `main`.
 
 ---
 
@@ -176,6 +219,19 @@ Backfills missing author roles (`guest`), assigns `founder` to `FOUNDER_EMAIL`, 
 
 ---
 
+## Operating in production
+
+Before serving real traffic, these should be in place:
+
+- **Observability:** Add request tracing (OpenTelemetry) and Prometheus metrics; alert on `/health` failures and elevated error rates.
+- **Rate limiting:** Per-IP or per-token middleware on public routes (`/blogs`, `/comments`, `/shares`).
+- **Secrets rotation:** Rotate `JWT_SECRET` on a schedule; redeploy with the new value.
+- **Database backups:** Scheduled `mongodump` to object storage; test restore procedure quarterly.
+- **Dependency updates:** Automated security bumps for Go modules and the base image.
+- **Vulnerability triage:** Review Trivy Critical/High findings in CI; fix or formally accept each one.
+
+---
+
 ## Project structure
 
 ```text
@@ -189,7 +245,7 @@ Backfills missing author roles (`guest`), assigns `founder` to `FOUNDER_EMAIL`, 
 ├── go.mod / go.sum
 ├── LICENSE
 ├── README.md
-├── api/                   # Handlers, middleware, router, handler tests
+├── api/                   # Handlers, middleware, router, handler tests (TDD)
 ├── cmd/                   # main.go, migrate
 ├── configs/               # LoadConfig — fail-fast env validation
 ├── internal/              # database, models, repository
@@ -215,6 +271,13 @@ Backfills missing author roles (`guest`), assigns `founder` to `FOUNDER_EMAIL`, 
 - [x] Container vulnerability scanning (advisory)
 - [x] Migrations idempotent
 - [x] `.env` gitignored
+- [ ] Observability (tracing + metrics)
+- [ ] Rate limiting on public routes
+- [ ] Automated dependency updates
+- [ ] Database backup/restore procedure
+- [ ] Secrets rotation process
+
+Checked items are implemented in this repo. Unchecked items are documented trade-offs to address before higher-traffic production use.
 
 ---
 
@@ -224,4 +287,4 @@ MIT. See [LICENSE](LICENSE).
 
 ---
 
-_Built and maintained as a demonstration of senior-level Go backend engineering: explicit over implicit, secure by default, and observable in production._
+_Built and maintained as a demonstration of senior-level Go backend engineering: explicit over implicit, secure by default, and observable in production. Converted from a community blogging platform to a personal publishing site — blogs, TDD notes, and engineering writing live here._
