@@ -62,14 +62,21 @@ func main() {
 
 	// CORS: only allow explicitly configured origins. Never allow all origins
 	// in production. ALLOWED_ORIGINS is a comma-separated list of origins.
-	r.Use(cors.New(cors.Config{
-		AllowOrigins:     cfg.AllowedOrigins,
-		AllowMethods:     []string{"GET", "POST", "PUT", "DELETE", "OPTIONS"},
-		AllowHeaders:     []string{"Origin", "Content-Type", "Authorization"},
-		ExposeHeaders:    []string{"Content-Length"},
-		AllowCredentials: true,
-		MaxAge:           12 * time.Hour,
-	}))
+	// gin-contrib/cors panics when no origins are configured
+	// (Validate: "conflict settings: all origins disabled"), so only register
+	// the middleware when origins are present. When empty, cross-origin
+	// requests are denied by the browser (secure default) and same-origin
+	// requests (e.g. /health from localhost) still work.
+	if len(cfg.AllowedOrigins) > 0 {
+		r.Use(cors.New(cors.Config{
+			AllowOrigins:     cfg.AllowedOrigins,
+			AllowMethods:     []string{"GET", "POST", "PUT", "DELETE", "OPTIONS"},
+			AllowHeaders:     []string{"Origin", "Content-Type", "Authorization"},
+			ExposeHeaders:    []string{"Content-Length"},
+			AllowCredentials: true,
+			MaxAge:           12 * time.Hour,
+		}))
+	}
 
 	// Register API routes.
 	api.RegisterRoutes(r, client, cfg)
