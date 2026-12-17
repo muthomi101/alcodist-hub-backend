@@ -198,6 +198,13 @@ Routes marked **JWT** require `Authorization: Bearer <token>`. `/health` retries
 | `compose-integration` | `docker compose up -d --build`; verify `/health` (200), `/openapi.json` (200); tear down `if: always()` |
 | `security-scan` | Trivy image scan (advisory: `exit-code: 0`, `ignore-unfixed`, `CRITICAL/HIGH`) |
 
+**Automated dependency updates** — `.github/dependabot.yml` runs weekly (Mondays) and opens PRs for:
+
+- **Go modules** — `gomod` ecosystem, keeps `go.mod` / `go.sum` current
+- **Docker base image** — `docker` ecosystem, keeps `golang:1.25-alpine` / `alpine:3.19` patched
+
+Dependabot PRs run through the same CI pipeline (lint, build, test, docs-validation, security-scan) before merging, so dependency bumps are validated before they land.
+
 **Required GitHub secrets** (repo → Settings → Secrets and variables → Actions):
 
 - `JWT_SECRET` — required for `compose-integration` (the backend won't boot without it).
@@ -236,7 +243,9 @@ Before serving real traffic, these should be in place:
 
 ```text
 .
-├── .github/workflows/     # CI pipeline (ci.yml)
+├── .github/                 # CI pipeline and Dependabot config
+│   ├── dependabot.yml       # Automated dependency updates (Go modules + Docker)
+│   └── workflows/           # CI pipeline (ci.yml)
 ├── .air.toml              # Live-reload config (dev only)
 ├── .dockerignore
 ├── .env-example           # Copy to .env; never commit real .env
@@ -273,7 +282,7 @@ Before serving real traffic, these should be in place:
 - [x] `.env` gitignored
 - [ ] Observability (tracing + metrics)
 - [ ] Rate limiting on public routes
-- [ ] Automated dependency updates
+- [x] Automated dependency updates (Dependabot)
 - [ ] Database backup/restore procedure
 - [ ] Secrets rotation process
 
